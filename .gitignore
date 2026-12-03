@@ -1,0 +1,24 @@
+# macOS
+.DS_Store
+
+# Xcode / Swift
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+.swiftpm/
+.build/
+Packages/
+
+# Archives and exports
+*.xcarchive
+*.dmg
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Local secrets
+.env
+*.p12
+*.mobileprovision
