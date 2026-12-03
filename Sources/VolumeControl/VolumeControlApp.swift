@@ -7,7 +7,8 @@ struct VolumeControlApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        MenuBarExtra {
+        @Bindable var iconVisibility = appDelegate.iconVisibility
+        MenuBarExtra(isInserted: $iconVisibility.isShown) {
             MenuContent(
                 monitor: appDelegate.monitor,
                 volume: appDelegate.volume,
@@ -56,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store: UserDefaultsVolumeStore()
     )
     let loginItem = LoginItem()
+    let iconVisibility = MenuBarIconVisibility()
     private let hud = VolumeHUD()
     private(set) lazy var keys = MediaKeyInterceptor { [weak self] event, fine in
         self?.handleVolumeKey(event, fine: fine) ?? false
@@ -67,7 +69,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let wakeSettleDelay: Duration = .seconds(1)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        monitor.onStateChange = { [volume] state in volume.update(for: state) }
+        monitor.onStateChange = { [volume, iconVisibility] state in
+            volume.update(for: state)
+            iconVisibility.outputChanged(to: state)
+        }
+        showIconOnFirstLaunch()
         monitor.start()
         keys.start()
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -77,6 +83,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Wait for the menu bar icon to appear before asking about a crash.
         DispatchQueue.main.async { [weak self] in self?.reporter.checkForCrashSinceLastLaunch() }
+    }
+
+    /// The icon is hidden while macOS controls the volume, so opening the app again
+    /// (from Applications or Spotlight) is how to reach its menu.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        iconVisibility.request()
+        return false
+    }
+
+    /// Show the icon the first time, so a new user sees that VolumeControl is running.
+    private func showIconOnFirstLaunch() {
+        let key = "hasLaunchedBefore"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        iconVisibility.request()
     }
 
     func applicationWillTerminate(_ notification: Notification) {

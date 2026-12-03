@@ -2,6 +2,12 @@
 
 All notable changes to VolumeControl. Versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+
+- The menu bar icon only appears while a TV or display without its own volume control is connected, or when something went wrong. With speakers macOS controls itself, VolumeControl stays out of the menu bar. Open the app again from Applications or Spotlight to show the icon; it also shows the first time the app opens.
+
 ## [1.1.1] - 2026-12-03
 
 ### Fixed

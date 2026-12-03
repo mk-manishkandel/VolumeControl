@@ -64,6 +64,8 @@ When sound goes to a TV or monitor over HDMI, DisplayPort or USB-C, macOS greys 
 2. Press the volume keys. The volume display appears at the top right.
 3. Click the speaker in the menu bar for the panel. It shows the current output, a **Software volume** switch, a slider and a mute button.
 
+The menu bar icon only appears while a TV or display without its own volume control is connected. With speakers macOS controls itself, VolumeControl stays out of the menu bar. To reach its menu then, open **VolumeControl** again from Applications or Spotlight.
+
 Set your TV's own volume once to a comfortable maximum, then control everything from the Mac.
 
 ## How it works
@@ -110,7 +112,7 @@ open build/VolumeControl.app
 |---|---|
 | The volume keys don't do anything | In System Settings → Privacy & Security → Accessibility, remove VolumeControl and add it again, then quit and reopen the app. |
 | No sound reaches the TV | Allow VolumeControl under Privacy & Security → Screen & System Audio Recording. Or turn **Software volume** off in the menu. |
-| The menu bar icon is missing | A menu bar manager or the notch may be hiding it. Check behind the manager's "«" button. |
+| The menu bar icon is missing | It's hidden while macOS controls the volume: open VolumeControl again from Applications or Spotlight to show it. Otherwise a menu bar manager or the notch may be hiding it. |
 | Sound stops after the TV changes format | Switch the output away and back, or turn **Software volume** off and on. |
 
 **Reporting a problem:** click **Report a Problem…** in the menu. A new GitHub issue opens in your browser with your Mac model, macOS and app version, the sound output and the app's recent log filled in. Describe what happened and submit it. If VolumeControl crashed, it offers to report the crash the next time it opens, with the crash details added.
