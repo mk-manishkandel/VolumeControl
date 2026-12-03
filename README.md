@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-blue">
+  <img alt="Version 1.1.1" src="https://img.shields.io/badge/version-1.1.1-blue">
   <img alt="macOS 15 or later" src="https://img.shields.io/badge/macOS-15%2B-lightgrey">
   <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-orange">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-green">
@@ -44,7 +44,7 @@ When sound goes to a TV or monitor over HDMI, DisplayPort or USB-C, macOS greys 
 
 ## Install
 
-1. Download **VolumeControl-1.1.0.zip** from the [latest release](https://github.com/mk-manishkandel/VolumeControl/releases/latest).
+1. Download **VolumeControl-1.1.1.zip** from the [latest release](https://github.com/mk-manishkandel/VolumeControl/releases/latest).
 2. Unzip it and move **VolumeControl** to your **Applications** folder.
 3. **Open it the first time:**
    - The app isn't notarized by Apple, so macOS stops it the first time.
