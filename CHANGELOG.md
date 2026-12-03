@@ -2,6 +2,13 @@
 
 All notable changes to VolumeControl. Versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+
+- Problem reports show log times in 24-hour format, whatever the Mac's clock setting.
+- After an update, VolumeControl no longer offers to report a crash from an older version, which has most likely been fixed already.
+
 ## [1.1.0] - 2026-12-03
 
 ### Added

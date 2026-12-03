@@ -3,7 +3,9 @@ import Foundation
 /// The parts of a macOS crash report (.ips) worth putting in a bug report: no file paths
 /// or personal details, only versions, the exception and the crashed thread's frames.
 public struct CrashSummary: Equatable, Sendable {
-    public let appVersion: String
+    /// The app's version when it crashed, such as "1.1.0".
+    public let version: String
+    public let build: String?
     public let osVersion: String
     public let timestamp: String
     public let exception: String
@@ -11,8 +13,9 @@ public struct CrashSummary: Equatable, Sendable {
 
     public static let defaultMaxFrames = 12
 
-    public init(appVersion: String, osVersion: String, timestamp: String, exception: String, frames: [String]) {
-        self.appVersion = appVersion
+    public init(version: String, build: String?, osVersion: String, timestamp: String, exception: String, frames: [String]) {
+        self.version = version
+        self.build = build
         self.osVersion = osVersion
         self.timestamp = timestamp
         self.exception = exception
@@ -27,15 +30,25 @@ public struct CrashSummary: Equatable, Sendable {
               let body = Self.jsonObject(parts[1])
         else { return nil }
 
-        let version = header["app_version"] as? String ?? "?"
-        let build = header["build_version"] as? String
         self.init(
-            appVersion: build.map { "\(version) (\($0))" } ?? version,
+            version: header["app_version"] as? String ?? "?",
+            build: header["build_version"] as? String,
             osVersion: header["os_version"] as? String ?? "?",
             timestamp: header["timestamp"] as? String ?? "?",
             exception: Self.exception(in: body),
             frames: Array(Self.crashedFrames(in: body).prefix(maxFrames))
         )
+    }
+
+    /// "1.1.0 (4)", or just the version when the build is unknown.
+    public var appVersion: String {
+        build.map { "\(version) (\($0))" } ?? version
+    }
+
+    /// Whether the crash came from this version. A crash from an older version has
+    /// most likely been fixed already, so it isn't worth reporting after an update.
+    public func isFrom(version: String) -> Bool {
+        self.version == version
     }
 
     private static func jsonObject(_ text: String) -> [String: Any]? {

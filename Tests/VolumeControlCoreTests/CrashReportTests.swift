@@ -42,6 +42,13 @@ struct CrashSummaryTests {
         ])
     }
 
+    @Test("tells whether the crash came from the version that's running")
+    func matchesVersion() throws {
+        let summary = try #require(CrashSummary(ipsText: sampleIPS))
+        #expect(summary.isFrom(version: "0.1.0"))
+        #expect(!summary.isFrom(version: "1.1.0"))
+    }
+
     @Test("keeps only the top frames")
     func limitsFrames() throws {
         let summary = try #require(CrashSummary(ipsText: sampleIPS, maxFrames: 2))

@@ -32,7 +32,7 @@ struct ProblemReportTests {
     @Test("a crash report has a title and the crash details")
     func crashBody() {
         let crash = CrashSummary(
-            appVersion: "1.0.2 (3)", osVersion: "macOS 27.2.1", timestamp: "2026-12-03 21:00",
+            version: "1.0.2", build: "3", osVersion: "macOS 27.2.1", timestamp: "2026-12-03 21:00",
             exception: "EXC_BAD_ACCESS (SIGSEGV)", frames: ["0  VolumeControl  ???"]
         )
         let crashReport = report(crash: crash)
@@ -62,6 +62,19 @@ struct ProblemReportTests {
         #expect(ProblemReport.describe(.noOutput) == "None")
         #expect(ProblemReport.describe(.failed("Boom")) == "Error: Boom")
         #expect(ProblemReport.describe(.idle) == "Not checked yet")
+    }
+}
+
+@Suite("LogLineFormatter")
+struct LogLineFormatterTests {
+    @Test("uses 24-hour time whatever the Mac's clock setting")
+    func uses24HourTime() throws {
+        let zone = try #require(TimeZone(identifier: "Asia/Kathmandu"))
+        let formatter = LogLineFormatter(timeZone: zone)
+        // 15:31:39 UTC is 21:16:39 in Kathmandu (UTC+5:45).
+        let date = Date(timeIntervalSince1970: 1_796_398_299)
+        #expect(formatter.line(date: date, category: "keys", message: "Catching volume keys")
+            == "21:16:39 [keys] Catching volume keys")
     }
 }
 

@@ -44,6 +44,11 @@ final class ProblemReporter {
         else { return }
         Self.logger.notice("Found crash report \(file.url.lastPathComponent, privacy: .public)")
         let crash = Self.readCrash(at: file.url)
+        if let crash, let current = AppVersion(infoDictionary: Bundle.main.infoDictionary).version,
+           !crash.isFrom(version: current) {
+            Self.logger.notice("Not offering crash from \(crash.version, privacy: .public): running \(current, privacy: .public)")
+            return
+        }
         if askToReportCrash() {
             open(makeReport(crash: crash))
         }
@@ -109,11 +114,10 @@ final class ProblemReporter {
             let store = try OSLogStore(scope: .currentProcessIdentifier)
             let start = store.position(date: Date().addingTimeInterval(-logWindow))
             let predicate = NSPredicate(format: "subsystem == %@", subsystem)
-            let formatter = DateFormatter()
-            formatter.dateFormat = "HH:mm:ss"
+            let formatter = LogLineFormatter()
             let lines = try store.getEntries(at: start, matching: predicate)
                 .compactMap { $0 as? OSLogEntryLog }
-                .map { "\(formatter.string(from: $0.date)) [\($0.category)] \($0.composedMessage)" }
+                .map { formatter.line(date: $0.date, category: $0.category, message: $0.composedMessage) }
             return Array(lines.suffix(maxLogLines))
         } catch {
             logger.error("Couldn't read the log: \(error.localizedDescription, privacy: .public)")
