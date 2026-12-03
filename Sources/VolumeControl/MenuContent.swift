@@ -17,14 +17,36 @@ struct MenuContent: View {
             }
             Divider()
             LoginItemToggle(loginItem: loginItem)
-            Button("Quit VolumeControl") {
+            Divider()
+            MenuFooter()
+        }
+        .padding(14)
+        .frame(width: 300, alignment: .leading)
+    }
+}
+
+/// About and Quit buttons, with the app's version.
+private struct MenuFooter: View {
+    private let version = AppVersion(infoDictionary: Bundle.main.infoDictionary)
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button("About") {
+                // A menu bar app isn't frontmost, so bring it forward or the window opens behind.
+                NSApplication.shared.activate()
+                NSApplication.shared.orderFrontStandardAboutPanel(nil)
+            }
+            .glassButton()
+            Button("Quit") {
                 NSApplication.shared.terminate(nil)
             }
             .keyboardShortcut("q")
             .glassButton()
+            Spacer()
+            Text(version.displayText)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
-        .padding(14)
-        .frame(width: 300, alignment: .leading)
     }
 }
 
