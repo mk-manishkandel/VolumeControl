@@ -79,7 +79,7 @@ Each `VolumeBackend` (System, Software, later DDC) offers the same small interfa
 | M2 | Software volume engine | Slider in the menu changes TV loudness smoothly, with no crackles or noticeable delay | Done (1.0.0) |
 | M3 | Volume keys and on-screen display | Keys control the TV; built-in speakers still work normally | Done (1.0.0) |
 | M4 | Memory and polish | Per-device levels restored, launch at login, handles sleep, wake and unplugging | Done (1.0.0) |
-| M5 | DDC backend | A DDC monitor gets hardware volume; falls back to software when DDC doesn't answer | Planned (1.1) |
+| M5 | DDC backend | A DDC monitor gets hardware volume; falls back to software when DDC doesn't answer | Planned (1.2) |
 
 ## Testing
 
