@@ -1,0 +1,139 @@
+import SwiftUI
+import VolumeControlCore
+
+/// Mute button, slider and level, in a glass card, while software volume is running.
+struct VolumeCard: View {
+    let volume: SoftwareVolumeController
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button {
+                volume.press(.mute, fine: false)
+            } label: {
+                Image(systemName: volume.isMuted ? "speaker.slash.fill" : "speaker.fill")
+                    .foregroundStyle(volume.isMuted ? .red : .secondary)
+                    .frame(width: 18)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .glassIconButton()
+            .help(volume.isMuted ? "Unmute" : "Mute")
+            Slider(value: Binding(get: { volume.level }, set: { volume.setLevel($0) }))
+                .controlSize(.small)
+            Text(volume.isMuted ? "Muted" : "\(Int((volume.level * 100).rounded()))%")
+                .font(.callout)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .frame(width: 44, alignment: .trailing)
+        }
+        .padding(8)
+        .glassCard(cornerRadius: 14)
+    }
+}
+
+/// The "Software volume" switch, its current effect in one line, and an info button.
+struct SoftwareVolumeRow: View {
+    let volume: SoftwareVolumeController
+    @State private var showsInfo = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SettingRow(
+                title: "Software volume",
+                detail: detail,
+                isOn: Binding(get: { volume.isEnabled }, set: { volume.setEnabled($0) })
+            ) {
+                Button {
+                    showsInfo.toggle()
+                } label: {
+                    Image(systemName: "info.circle")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("What is software volume?")
+                .popover(isPresented: $showsInfo, arrowEdge: .bottom) {
+                    SoftwareVolumeInfo()
+                }
+            }
+            if case let .failed(message) = volume.status {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var detail: String {
+        volume.isEnabled
+            ? "The volume keys and slider control this device."
+            : "Off: sound plays at full level."
+    }
+}
+
+/// What software volume is, what on and off do, and a tip, shown from the info button.
+private struct SoftwareVolumeInfo: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Software volume", systemImage: "speaker.wave.2.fill")
+                .font(.headline)
+            Text("This TV or monitor doesn't let macOS change its volume. VolumeControl lowers the sound on your Mac before it's sent, so the volume keys, slider and mute work.")
+                .fixedSize(horizontal: false, vertical: true)
+            InfoPoint(symbol: "checkmark.circle.fill", tint: .green, title: "On",
+                      text: "Volume keys, the slider and mute control this device. Its level is remembered.")
+            InfoPoint(symbol: "xmark.circle.fill", tint: .secondary, title: "Off",
+                      text: "Sound goes to the device at full level. Use the TV's own remote.")
+            InfoPoint(symbol: "lightbulb.fill", tint: .yellow, title: "Tip",
+                      text: "Set the TV's own volume to a comfortable maximum once, then control it from the Mac.")
+            InfoPoint(symbol: "lock.fill", tint: .blue, title: "Private",
+                      text: "Audio is never recorded, saved or sent anywhere.")
+        }
+        .font(.callout)
+        .padding(16)
+        .frame(width: 290)
+    }
+}
+
+private struct InfoPoint: View {
+    let symbol: String
+    let tint: Color
+    let title: String
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: symbol)
+                .foregroundStyle(tint)
+                .frame(width: 16)
+            (Text(title).bold() + Text("  ") + Text(text).foregroundStyle(.secondary))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// Shown while the volume keys can't be caught because Accessibility permission is missing.
+struct AccessibilityNotice: View {
+    private static let settingsURL = URL(
+        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+    )
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("To use the volume keys, allow VolumeControl in Accessibility.")
+                    .font(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let url = Self.settingsURL {
+                    Button("Open Accessibility Settings") {
+                        NSWorkspace.shared.open(url)
+                    }
+                    .controlSize(.small)
+                    .glassButton()
+                }
+            }
+        }
+        .padding(10)
+        .glassCard(cornerRadius: 12)
+    }
+}

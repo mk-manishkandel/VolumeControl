@@ -2,6 +2,12 @@
 
 All notable changes to VolumeControl. Versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+
+- The menu panel is organized into a device header, a volume card and a Settings section. Each switch has a one-line explanation, and the Software volume switch has an info button that explains what it does.
+
 ## [1.0.1] - 2026-12-03
 
 ### Added
