@@ -128,6 +128,10 @@ VolumeControl works entirely on your Mac. It doesn't record, save or send audio,
 - **1.1:** DDC/CI hardware volume for monitors that support it, with software volume as the fallback.
 - Rebuild the audio path automatically when a TV changes its sample rate.
 
+## Contributing
+
+Bug reports, fixes and ideas are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report a bug, build the app and send a pull request.
+
 ## License
 
 [MIT](LICENSE) © 2026 mk-manishkandel
