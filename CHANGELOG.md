@@ -2,6 +2,12 @@
 
 All notable changes to VolumeControl. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.0.1] - 2026-12-03
+
+### Added
+
+- The menu panel shows the app's version, and an **About** button opens the standard About window.
+
 ## [1.0.0] - 2026-12-03
 
 First release. Volume control for TVs and displays that macOS can't turn up or down.
@@ -25,4 +31,5 @@ First release. Volume control for TVs and displays that macOS can't turn up or d
 - Built for Apple silicon Macs.
 - If a TV changes its sample rate while connected, switch the output away and back, or toggle Software volume, to rebuild the audio path.
 
+[1.0.1]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.0.1
 [1.0.0]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.0.0
