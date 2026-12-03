@@ -9,7 +9,7 @@ Make the Mac's volume keys work when sound goes to the LG TV over HDMI, with an 
 | Item | Value |
 |---|---|
 | Mac | MacBook Pro, Apple M5 (Mac17,2) |
-| macOS | 27.2.1 (app minimum: 14.2, needed for Core Audio process taps) |
+| macOS | 27.2.1 (app minimum: 15, for Core Audio process taps and the lock-free gain shared with the audio thread) |
 | Display | LG TV on the built-in HDMI port, 1360×768 |
 | Sound output | LG TV, HDMI, 2 channels, 48 kHz, no hardware volume control on the Mac side |
 
@@ -29,7 +29,7 @@ LG TVs generally don't answer DDC/CI, so the TV uses **software volume**. DDC is
 4. **Volume keys.** A `CGEventTap` catches the volume up, volume down and mute keys.
    - It swallows them only when the current output uses software volume; otherwise it passes them on to macOS.
    - Shift+Option+volume gives quarter steps, as in macOS.
-5. **On-screen display.** A small borderless panel that looks like the macOS volume display (Apple's own is not available to apps).
+5. **On-screen display.** A small borderless Liquid Glass panel (regular material on macOS 15) that looks like the macOS volume display (Apple's own is not available to apps). The menu's buttons use Liquid Glass too.
 6. **Remember per device.** Store volume and mute for each device by its Core Audio UID, and restore them when it reconnects.
 7. **Menu bar menu.** Current device, method in use (Software / Hardware / System), a slider, a mute toggle, "Launch at login" and "Quit".
 
@@ -50,41 +50,40 @@ The app runs outside the App Store sandbox, since both features need it.
 
 ```
 VolumeControl/
-  project.yml                 XcodeGen project definition
-  App/                        App entry, menu bar UI, settings
-  Core/
-    OutputDeviceMonitor.swift Watches the default output device
-    VolumeStrategy.swift      Picks System / Software / DDC per device
-    VolumeStore.swift         Per-device level and mute (immutable values)
-    VolumeCurve.swift         Step and gain maths
-  Audio/
-    SoftwareVolumeEngine.swift Process tap + aggregate device + gain
-  Input/
-    MediaKeyInterceptor.swift  Event tap for volume keys
-  UI/
-    VolumeHUD.swift            On-screen display
-  DDC/                         Later: DDC/CI backend
-  Tests/
+  Package.swift                 Swift package (no Xcode project needed)
+  Resources/Info.plist          App bundle settings (menu bar only)
+  scripts/build-app.sh          Builds and wraps the app into build/VolumeControl.app
+  Sources/VolumeControl/        App entry, menu bar UI, settings
+  Sources/VolumeControlCore/    From M1: logic with no UI, unit tested
+    OutputDeviceMonitor.swift   Watches the default output device
+    VolumeStrategy.swift        Picks System / Software / DDC per device
+    VolumeStore.swift           Per-device level and mute (immutable values)
+    VolumeCurve.swift           Step and gain maths
+    SoftwareVolumeEngine.swift  Process tap + aggregate device + gain
+    MediaKeyInterceptor.swift   Event tap for volume keys
+    DDC/                        Later: DDC/CI backend
+  Sources/VolumeControl/VolumeHUD.swift  On-screen display
+  Tests/VolumeControlCoreTests/ From M1
 ```
 
-Xcode 27.2 is installed. XcodeGen is not: M0 needs it installed with Homebrew (`brew install xcodegen`), or a plain Xcode project kept in git instead.
+The project is a Swift package rather than an Xcode project, so nothing extra needs installing. Open `Package.swift` in Xcode to edit and debug.
 
 Each `VolumeBackend` (System, Software, later DDC) offers the same small interface: `level`, `isMuted`, `set(level:)`, `set(muted:)`. Adding DDC later means one new backend and one new rule in `VolumeStrategy`.
 
 ## Milestones
 
-| # | Milestone | Done when |
-|---|---|---|
-| M0 | Project skeleton | Menu bar app builds and runs from the repo, with no Dock icon |
-| M1 | Output device monitor | Menu shows the current output and whether it has volume control, updating live when you switch |
-| M2 | Software volume engine | Slider in the menu changes TV loudness smoothly, with no crackles or noticeable delay |
-| M3 | Volume keys and on-screen display | Keys control the TV; built-in speakers still work normally |
-| M4 | Memory and polish | Per-device levels restored, launch at login, handles sleep, wake and unplugging |
-| M5 | DDC backend | A DDC monitor gets hardware volume; falls back to software when DDC doesn't answer |
+| # | Milestone | Done when | Status |
+|---|---|---|---|
+| M0 | Project skeleton | Menu bar app builds and runs from the repo, with no Dock icon | Done (1.0.0) |
+| M1 | Output device monitor | Menu shows the current output and whether it has volume control, updating live when you switch | Done (1.0.0) |
+| M2 | Software volume engine | Slider in the menu changes TV loudness smoothly, with no crackles or noticeable delay | Done (1.0.0) |
+| M3 | Volume keys and on-screen display | Keys control the TV; built-in speakers still work normally | Done (1.0.0) |
+| M4 | Memory and polish | Per-device levels restored, launch at login, handles sleep, wake and unplugging | Done (1.0.0) |
+| M5 | DDC backend | A DDC monitor gets hardware volume; falls back to software when DDC doesn't answer | Planned (1.1) |
 
 ## Testing
 
-- **Unit tests** (TDD, 80%+ coverage on `Core/`): volume curve and steps, strategy choice, per-device store, key-event mapping.
+- **Unit tests** (TDD, 80%+ coverage on `VolumeControlCore`): volume curve and steps, strategy choice, per-device store, key-event mapping.
 - **Manual checks** on the real setup for each milestone:
   - TV volume changes.
   - No crackles or delay during video playback.
@@ -98,11 +97,11 @@ Each `VolumeBackend` (System, Software, later DDC) offers the same small interfa
 | Risk | Plan |
 |---|---|
 | Audio glitches or delay in the tap path | Real-time-safe callback (no locks or memory allocation), gain read from an atomic value, test with video playback |
-| TV sample rate changes on reconnect | Rebuild the aggregate device when the TV's format changes |
+| TV sample rate changes on reconnect | Rebuild the aggregate device when the TV's format changes. Not built yet: reconnecting or toggling Software volume rebuilds it |
 | Event tap disabled by macOS after a timeout | Detect it and re-enable the tap |
 | Doubled sound if the tap stops muting | Check the tap's mute setting at startup and log any failure |
 
 ## Open questions
 
-1. Should the app start at the last remembered level, or at 50% the first time?
+1. ~~Should the app start at the last remembered level, or at 50% the first time?~~ Decided: a device seen before gets its last level; a new device starts at 100% so sound doesn't change when the app takes over.
 2. Should the volume keys also work when the TV is not the sound output but is the focused display? (Default: no, follow the sound output only.)

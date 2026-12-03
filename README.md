@@ -1,7 +1,133 @@
-# VolumeControl
+<p align="center">
+  <img src="Resources/AppIcon-preview.png" alt="VolumeControl icon" width="128">
+</p>
 
-A macOS menu bar app that makes the volume keys work for external monitors and TVs connected over HDMI, DisplayPort or USB-C.
+<h1 align="center">VolumeControl</h1>
 
-For each display it tries **DDC/CI** first, to change the display's own speaker volume. If the display doesn't answer (most TVs, DisplayLink and some dongles), it falls back to **software volume**, lowering the sound on the Mac before it's sent.
+<p align="center">
+  Volume keys for TVs and monitors on your Mac.<br>
+  <a href="https://github.com/mk-manishkandel/VolumeControl/releases/latest">Download</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="docs/PLAN.md">Build plan</a>
+</p>
 
-Status: planning. See the [build plan](docs/PLAN.md).
+<p align="center">
+  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-blue">
+  <img alt="macOS 15 or later" src="https://img.shields.io/badge/macOS-15%2B-lightgrey">
+  <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-orange">
+  <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-green">
+</p>
+
+---
+
+When sound goes to a TV or monitor over HDMI, DisplayPort or USB-C, macOS greys out the volume slider and the volume keys show a "not allowed" sign. VolumeControl fixes that. It's a small menu bar app that lets the volume keys, a slider and mute work for those displays, with an on-screen volume display that looks like the one built into macOS.
+
+## Features
+
+- **Volume keys that work:** volume up, down and mute for TVs and monitors that macOS can't control. Shift+Option+volume moves in quarter steps.
+- **Native look:**
+  - A Liquid Glass volume display, shown on the screen you're working on.
+  - A menu bar icon whose waves show the level, like the macOS Sound icon.
+- **Remembers each device's volume:** your TV comes back at the level you left it. A device it hasn't seen before starts at 100%, so nothing jumps.
+- **Stays out of the way:** for speakers and headphones that macOS controls itself, the keys keep working the normal macOS way.
+- **Follows your setup:**
+  - Switching outputs, unplugging cables and waking from sleep are all handled.
+  - It can start when you log in.
+- **Safe:**
+  - It never makes sound louder than the original.
+  - If VolumeControl quits or crashes, sound goes straight to the device at full level again.
+
+## Requirements
+
+- macOS 15 or later. The Liquid Glass look needs macOS 26 or later; macOS 15 uses the regular blurred style.
+- A Mac with Apple silicon.
+
+## Install
+
+1. Download **VolumeControl-1.0.0.zip** from the [latest release](https://github.com/mk-manishkandel/VolumeControl/releases/latest).
+2. Unzip it and move **VolumeControl** to your **Applications** folder.
+3. **Open it the first time:**
+   - The app isn't notarized by Apple, so macOS stops it the first time.
+   - Right-click it and choose **Open**, or go to System Settings → Privacy & Security and click **Open Anyway**.
+4. **Allow the two permissions** it asks for:
+
+   | Permission | Why |
+   |---|---|
+   | **Accessibility** | To catch the volume keys before macOS does |
+   | **System Audio Recording** | To lower the sound before it reaches the TV. Audio is never recorded, saved or sent anywhere. |
+
+5. Turn on **Launch at login** in the menu if you want it to start automatically.
+
+## Use
+
+1. Play something with sound going to your TV or monitor.
+2. Press the volume keys. The volume display appears at the top right.
+3. Click the speaker in the menu bar for the panel. It shows the current output, a **Software volume** switch, a slider and a mute button.
+
+Set your TV's own volume once to a comfortable maximum, then control everything from the Mac.
+
+## How it works
+
+1. **Watches the sound output** through Core Audio, and checks whether the device has its own volume control.
+2. **Lowers the sound on the Mac** for a device without one:
+   - A Core Audio *process tap* captures system sound and mutes the original.
+   - A private audio device sends the sound on to the TV, scaled by your volume level.
+   - The level is read without locks on the audio thread, and changes ramp smoothly so they never click.
+3. **Catches the volume keys** with an event tap, only while software volume is running.
+
+The volume logic sits in `VolumeControlCore`, which doesn't depend on any UI and is unit tested. `VolumeControl` is the menu bar app around it. See the [build plan](docs/PLAN.md) for the design.
+
+## Build from source
+
+Needs macOS 15 or later and Xcode 26 or later.
+
+```bash
+git clone https://github.com/mk-manishkandel/VolumeControl.git
+```
+
+```bash
+cd VolumeControl && scripts/build-app.sh release
+```
+
+```bash
+open build/VolumeControl.app
+```
+
+- **Run the tests:**
+  ```bash
+  swift test
+  ```
+  One test reads this Mac's real audio output.
+- **Regenerate the app icon** after editing `scripts/make-icon.swift`:
+  ```bash
+  swift scripts/make-icon.swift
+  ```
+- **Signing:** local builds are signed with the app's bundle ID as a fixed identity, so macOS keeps your permissions when you rebuild. To give others a build, sign it with an Apple Developer ID and notarize it.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| The volume keys don't do anything | In System Settings → Privacy & Security → Accessibility, remove VolumeControl and add it again, then quit and reopen the app. |
+| No sound reaches the TV | Allow VolumeControl under Privacy & Security → Screen & System Audio Recording. Or turn **Software volume** off in the menu. |
+| The menu bar icon is missing | A menu bar manager or the notch may be hiding it. Check behind the manager's "«" button. |
+| Sound stops after the TV changes format | Switch the output away and back, or turn **Software volume** off and on. |
+
+To see what the app is doing, run this in Terminal:
+
+```bash
+/usr/bin/log stream --predicate 'subsystem == "io.github.mk-manishkandel.VolumeControl"'
+```
+
+## Privacy
+
+VolumeControl works entirely on your Mac. It doesn't record, save or send audio, and it has no network access. The only thing it stores is each device's volume and mute, in the app's own settings.
+
+## Roadmap
+
+- **1.1:** DDC/CI hardware volume for monitors that support it, with software volume as the fallback.
+- Rebuild the audio path automatically when a TV changes its sample rate.
+
+## License
+
+[MIT](LICENSE) © 2026 mk-manishkandel

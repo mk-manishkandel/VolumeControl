@@ -1,0 +1,112 @@
+import AppKit
+import SwiftUI
+import VolumeControlCore
+
+@main
+struct VolumeControlApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
+    var body: some Scene {
+        MenuBarExtra {
+            MenuContent(
+                monitor: appDelegate.monitor,
+                volume: appDelegate.volume,
+                keys: appDelegate.keys,
+                loginItem: appDelegate.loginItem
+            )
+        } label: {
+            MenuBarIcon(volume: appDelegate.volume)
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
+
+/// The menu bar icon, drawn like the macOS Sound icon: while VolumeControl controls the
+/// output, the speaker's waves show the level and it is crossed out when muted.
+/// Otherwise it is a plain speaker, since macOS's own icon shows that device's level.
+private struct MenuBarIcon: View {
+    let volume: SoftwareVolumeController
+
+    var body: some View {
+        switch volume.status {
+        case .running where volume.isMuted:
+            Image(systemName: "speaker.slash.fill")
+                .accessibilityLabel("VolumeControl, muted")
+        case .running:
+            Image(systemName: "speaker.wave.3.fill", variableValue: volume.level)
+                .accessibilityLabel("VolumeControl, \(Int((volume.level * 100).rounded())) percent")
+        case .notNeeded, .off, .failed:
+            Image(systemName: "speaker.fill")
+                .accessibilityLabel("VolumeControl")
+        }
+    }
+}
+
+/// Starts watching the sound output as soon as the app launches, runs software volume
+/// whenever the output needs it, and takes over the volume keys while it runs.
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let monitor = OutputDeviceMonitor(
+        reader: CoreAudioDeviceReader(),
+        notifier: CoreAudioOutputChangeNotifier()
+    )
+    let volume = SoftwareVolumeController(
+        engine: CoreAudioSoftwareVolumeEngine(),
+        store: UserDefaultsVolumeStore()
+    )
+    let loginItem = LoginItem()
+    private let hud = VolumeHUD()
+    private(set) lazy var keys = MediaKeyInterceptor { [weak self] event, fine in
+        self?.handleVolumeKey(event, fine: fine) ?? false
+    }
+    private var wakeObserver: NSObjectProtocol?
+
+    /// Core Audio needs a moment after wake before devices are ready again.
+    private static let wakeSettleDelay: Duration = .seconds(1)
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        monitor.onStateChange = { [volume] state in volume.update(for: state) }
+        monitor.start()
+        keys.start()
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.handleWake() }
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        if let wakeObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
+        }
+        keys.stop()
+        volume.shutdown()
+        monitor.stop()
+    }
+
+    /// After sleep the output may have changed or reset: read it again, then rebuild
+    /// software volume for it.
+    private func handleWake() {
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.wakeSettleDelay)
+            guard let self else { return }
+            monitor.refresh()
+            volume.restartEngine()
+        }
+    }
+
+    /// Returns true when the key was handled here, so macOS doesn't also act on it.
+    private func handleVolumeKey(_ event: MediaKeyEvent, fine: Bool) -> Bool {
+        guard volume.handlesVolumeKeys else { return false }
+        // Act on presses only; releases are hidden from macOS too.
+        guard event.isDown else { return true }
+        // Holding mute would otherwise toggle it on and off repeatedly.
+        guard !(event.key == .mute && event.isRepeat) else { return true }
+
+        volume.press(event.key, fine: fine)
+        if case let .running(deviceName) = volume.status {
+            hud.show(deviceName: deviceName, level: volume.level, isMuted: volume.isMuted)
+        }
+        return true
+    }
+}

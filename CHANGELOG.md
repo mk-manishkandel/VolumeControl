@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes to VolumeControl. Versions follow [Semantic Versioning](https://semver.org).
+
+## [1.0.0] - 2026-12-03
+
+First release. Volume control for TVs and displays that macOS can't turn up or down.
+
+### Added
+
+- **Software volume** for outputs with no volume control of their own, such as TVs and monitors on HDMI or DisplayPort. A Core Audio process tap lowers the sound on the Mac before it is sent. Volume changes ramp smoothly so they never click, and sound is never made louder than the original.
+- **Volume keys:** volume up, down and mute work for those outputs. Shift+Option+volume moves in quarter steps. For speakers macOS controls itself, the keys keep working the normal macOS way.
+- **On-screen volume display** in Liquid Glass, shown on the screen you're working on. The speaker's waves fill in with the level, as in macOS.
+- **Menu bar icon** that shows the level and mute state, like the macOS Sound icon.
+- **Menu panel** with the current output, its connection type, an on/off switch, a slider and a mute button.
+- **Remembers each device's volume and mute.** A device it hasn't seen before starts at 100%, so sound doesn't change when VolumeControl takes over.
+- **Launch at login** switch.
+- **Sleep and unplugging:** follows the sound output as you switch or unplug devices, and restarts software volume after the Mac wakes.
+- **Safe if it stops:** if VolumeControl quits or crashes, macOS removes the audio tap and sound goes straight to the device at full level.
+
+### Known limitations
+
+- DDC/CI hardware volume for monitors is not built yet (planned for 1.1).
+- Builds are signed locally, not notarized, so macOS asks you to confirm the first time you open a downloaded copy.
+- Built for Apple silicon Macs.
+- If a TV changes its sample rate while connected, switch the output away and back, or toggle Software volume, to rebuild the audio path.
+
+[1.0.0]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.0.0
