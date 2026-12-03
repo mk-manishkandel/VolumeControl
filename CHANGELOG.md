@@ -2,6 +2,13 @@
 
 All notable changes to VolumeControl. Versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- **Report a Problem…** in the menu opens a GitHub issue with your setup and the app's recent log filled in, for you to review and submit.
+- **Crash reports:** after VolumeControl quits unexpectedly, it offers to report the crash the next time it opens, with the exception and crashed thread added. Nothing is sent without your review.
+
 ## [1.0.2] - 2026-12-03
 
 ### Changed

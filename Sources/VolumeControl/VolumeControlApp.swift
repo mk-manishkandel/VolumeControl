@@ -12,7 +12,8 @@ struct VolumeControlApp: App {
                 monitor: appDelegate.monitor,
                 volume: appDelegate.volume,
                 keys: appDelegate.keys,
-                loginItem: appDelegate.loginItem
+                loginItem: appDelegate.loginItem,
+                reporter: appDelegate.reporter
             )
         } label: {
             MenuBarIcon(volume: appDelegate.volume)
@@ -59,6 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var keys = MediaKeyInterceptor { [weak self] event, fine in
         self?.handleVolumeKey(event, fine: fine) ?? false
     }
+    private(set) lazy var reporter = ProblemReporter(monitor: monitor, volume: volume, keys: keys)
     private var wakeObserver: NSObjectProtocol?
 
     /// Core Audio needs a moment after wake before devices are ready again.
@@ -73,6 +75,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.handleWake() }
         }
+        // Wait for the menu bar icon to appear before asking about a crash.
+        DispatchQueue.main.async { [weak self] in self?.reporter.checkForCrashSinceLastLaunch() }
     }
 
     func applicationWillTerminate(_ notification: Notification) {

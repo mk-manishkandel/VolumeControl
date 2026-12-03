@@ -7,6 +7,7 @@ struct MenuContent: View {
     let volume: SoftwareVolumeController
     let keys: MediaKeyInterceptor
     let loginItem: LoginItem
+    let reporter: ProblemReporter
 
     private var needsSoftwareVolume: Bool {
         if case .ready(_, .software) = monitor.state { return true }
@@ -29,6 +30,8 @@ struct MenuContent: View {
                 }
                 LoginItemRow(loginItem: loginItem)
             }
+            Divider()
+            ReportProblemButton(reporter: reporter)
             Divider()
             MenuFooter()
         }
@@ -83,6 +86,35 @@ struct SettingRow<Info: View>: View {
 extension SettingRow where Info == EmptyView {
     init(title: String, detail: String, isOn: Binding<Bool>) {
         self.init(title: title, detail: detail, isOn: isOn) { EmptyView() }
+    }
+}
+
+/// Opens a pre-filled GitHub issue for the person to review and submit.
+private struct ReportProblemButton: View {
+    let reporter: ProblemReporter
+
+    var body: some View {
+        Button {
+            reporter.reportProblem()
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "exclamationmark.bubble")
+                    .frame(width: 18)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Report a Problem…")
+                    Text("Opens a GitHub issue with your setup filled in.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "arrow.up.forward")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("You can review everything before it's sent.")
     }
 }
 

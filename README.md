@@ -113,6 +113,8 @@ open build/VolumeControl.app
 | The menu bar icon is missing | A menu bar manager or the notch may be hiding it. Check behind the manager's "«" button. |
 | Sound stops after the TV changes format | Switch the output away and back, or turn **Software volume** off and on. |
 
+**Reporting a problem:** click **Report a Problem…** in the menu. A new GitHub issue opens in your browser with your Mac model, macOS and app version, the sound output and the app's recent log filled in. Describe what happened and submit it. If VolumeControl crashed, it offers to report the crash the next time it opens, with the crash details added.
+
 To see what the app is doing, run this in Terminal:
 
 ```bash
@@ -121,7 +123,7 @@ To see what the app is doing, run this in Terminal:
 
 ## Privacy
 
-VolumeControl works entirely on your Mac. It doesn't record, save or send audio, and it has no network access. The only thing it stores is each device's volume and mute, in the app's own settings.
+VolumeControl works entirely on your Mac. It doesn't record, save or send audio, and it has no network access. Problem and crash reports only open a pre-filled issue in your browser: you see everything in it, and nothing is sent unless you submit it. The only thing it stores is each device's volume and mute, in the app's own settings.
 
 ## Roadmap
 
