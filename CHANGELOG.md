@@ -2,6 +2,13 @@
 
 All notable changes to VolumeControl. Versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+
+- While the menu panel is open, the volume keys move its slider without also showing the on-screen volume display.
+- Esc closes the menu panel. With the info popover open, Esc closes the popover first.
+
 ## [1.2.0] - 2026-12-03
 
 ### Changed

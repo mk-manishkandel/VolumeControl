@@ -16,6 +16,7 @@ struct VolumeControlApp: App {
                 loginItem: appDelegate.loginItem,
                 reporter: appDelegate.reporter
             )
+            .background(WindowReader { [menuWindow = appDelegate.menuWindow] in menuWindow.attach($0) })
         } label: {
             MenuBarIcon(volume: appDelegate.volume)
         }
@@ -58,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     )
     let loginItem = LoginItem()
     let iconVisibility = MenuBarIconVisibility()
+    let menuWindow = MenuWindowTracker()
     private let hud = VolumeHUD()
     private(set) lazy var keys = MediaKeyInterceptor { [weak self] event, fine in
         self?.handleVolumeKey(event, fine: fine) ?? false
@@ -74,6 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             iconVisibility.outputChanged(to: state)
         }
         showIconOnFirstLaunch()
+        menuWindow.startClosingOnEscape()
         monitor.start()
         keys.start()
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -104,6 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let wakeObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
         }
+        menuWindow.stop()
         keys.stop()
         volume.shutdown()
         monitor.stop()
@@ -129,7 +133,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !(event.key == .mute && event.isRepeat) else { return true }
 
         volume.press(event.key, fine: fine)
-        if case let .running(deviceName) = volume.status {
+        // With the menu panel open, its slider already shows the change.
+        if !menuWindow.isOpen, case let .running(deviceName) = volume.status {
             hud.show(deviceName: deviceName, level: volume.level, isMuted: volume.isMuted)
         }
         return true
