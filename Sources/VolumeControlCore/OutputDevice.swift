@@ -1,7 +1,7 @@
 import CoreAudio
 
 /// How a sound output is connected to the Mac.
-public enum AudioTransport: Sendable, Equatable {
+public enum AudioTransport: Codable, Sendable, Equatable {
     case builtIn, hdmi, displayPort, usb, bluetooth, airPlay, thunderbolt, virtual, aggregate, other
 
     /// Maps Core Audio's `kAudioDevicePropertyTransportType` value.

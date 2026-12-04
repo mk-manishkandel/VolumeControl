@@ -2,6 +2,14 @@
 
 All notable changes to VolumeControl. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-04
+
+### Added
+
+- Configurable volume steps, scroll-over-icon and a safe maximum cap: pick the key-press step (1%, 2%, 5%, 6% macOS default or 10%, with Shift+Option still a quarter step), scroll over the menu bar icon to change the volume, and set a maximum volume per device (no cap, 90%, 80%, 70%, 60% or 50%). The cap is enforced in the gain path and by the slider, so keys, slider, scroll and per-app volumes can never exceed it, and it is remembered per device like the volume. Volumes saved before caps existed load as uncapped.
+- Per-app volume mixer: add a running app to the mixer for its own slider and mute, remembered per app. Each app gets its own Core Audio process tap (with its helper processes grouped in, e.g. Chrome's audio helper and Safari's WebKit processes) and a private aggregate device, and the master tap excludes tapped apps so nothing plays twice. An app's volume is a fraction of the master volume, so it never exceeds the master level or its cap. Opt-in per app and off by default; calling and music-making apps can be excluded for good, since tapping them can break echo cancellation. A failed tap leaves the app at master volume and says so in the menu, and macOS shows the orange recording dot while per-app volume is on — audio is never recorded, saved or sent anywhere.
+- Auto-switching / device-priority fallback: a priority list of outputs in the menu, with up/down reordering. When headphones connect, the app switches to them; when the current output disappears, it falls back to the next output on the list, so unplugging headphones never blasts sound from the speakers. The new output starts at its remembered level, never above its cap. Only switches on a device appearing or disappearing — a manual output change in System Settings or Control Centre is left alone — and the first output list seen is treated as the baseline, so the app never switches away from the output chosen before it launched. Default order for unlisted devices: Bluetooth, USB, HDMI, DisplayPort, Thunderbolt, then built-in speakers last.
+
 ## [1.2.12] - 2026-12-04
 
 ### Changed
@@ -131,6 +139,7 @@ First release. Volume control for TVs and displays that macOS can't turn up or d
 - Built for Apple silicon Macs.
 - If a TV changes its sample rate while connected, switch the output away and back, or toggle Software volume, to rebuild the audio path.
 
+[1.3.0]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.3.0
 [1.2.12]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.2.12
 [1.2.11]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.2.11
 [1.2.10]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.2.10

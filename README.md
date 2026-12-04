@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.2.12" src="https://img.shields.io/badge/version-1.2.12-blue">
+  <img alt="Version 1.3.0" src="https://img.shields.io/badge/version-1.3.0-blue">
   <img alt="macOS 15 or later" src="https://img.shields.io/badge/macOS-15%2B-lightgrey">
   <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-orange">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-green">
@@ -25,6 +25,9 @@ When sound goes to a TV or monitor over HDMI, DisplayPort or USB-C, macOS greys 
 ## Features
 
 - **Volume keys that work:** volume up, down and mute for TVs and monitors that macOS can't control. Shift+Option+volume moves in quarter steps.
+- **Your step size, your cap:** pick how much one key press changes the volume (1%, 2%, 5%, 6% macOS default or 10%), scroll over the menu bar icon to change it, and set a maximum volume per device so a loud TV can never go above 80%.
+- **Per-app volume:** add an app to the mixer for its own slider and mute, remembered per app. An app's volume is a fraction of the master volume, so it can never exceed the master level or its cap.
+- **Auto-switching:** a priority list of outputs. Headphones connecting switches to them; the current output disappearing falls back to the next one on the list, so unplugging headphones never blasts sound from the speakers.
 - **Native look:**
   - A Liquid Glass volume display, shown on the screen you're working on.
   - A menu bar icon whose waves show the level, like the macOS Sound icon.
@@ -46,7 +49,7 @@ Tested with an LG TV over HDMI and an external monitor. It works with any TV or 
 
 ## Install
 
-1. Download **VolumeControl-1.2.12.zip** from the [latest release](https://github.com/mk-manishkandel/VolumeControl/releases/latest).
+1. Download **VolumeControl-1.3.0.zip** from the [latest release](https://github.com/mk-manishkandel/VolumeControl/releases/latest).
 2. Unzip it and move **VolumeControl** to your **Applications** folder.
 3. **Open it the first time:**
    - The app isn't notarized by Apple, so macOS stops it the first time.
@@ -131,7 +134,7 @@ VolumeControl works entirely on your Mac. It doesn't record, save or send audio,
 
 ## Roadmap
 
-- **1.3:** DDC/CI hardware volume for monitors that support it, with software volume as the fallback.
+- DDC/CI hardware volume for monitors that support it, with software volume as the fallback.
 - Rebuild the audio path automatically when a TV or monitor changes its sample rate.
 
 ## Contributing

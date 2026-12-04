@@ -22,8 +22,10 @@ struct VolumeCard: View {
             // becomes glass while it is dragged, per Apple's docs — with the
             // right contrast in light and dark mode, and no manual track,
             // gradient, stroke or shadow to fight the system.
-            Slider(value: Binding(get: { volume.level }, set: { volume.setLevel($0) }), in: 0...1)
-                .accessibilityLabel("Volume")
+            // The slider stops at the device's maximum cap, so the cap is
+            // enforced by the control itself, not just by the gain path.
+            Slider(value: Binding(get: { volume.level }, set: { volume.setLevel($0) }), in: 0...volume.maxLevel)
+                .accessibilityLabel(volume.maxLevel < 1 ? "Volume, capped at \(Int((volume.maxLevel * 100).rounded())) percent" : "Volume")
             Text(volume.isMuted ? "Muted" : "\(Int((volume.level * 100).rounded()))%")
                 .font(.callout)
                 .monospacedDigit()
@@ -100,7 +102,9 @@ private struct SoftwareVolumeInfo: View {
     }
 }
 
-private struct InfoPoint: View {
+/// One titled point in an info popover. Shared by the software-volume and
+/// per-app-volume popovers.
+struct InfoPoint: View {
     let symbol: String
     let tint: Color
     let title: String

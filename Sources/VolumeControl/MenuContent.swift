@@ -3,15 +3,66 @@ import VolumeControlCore
 
 /// The panel shown when the menu bar icon is clicked: the output, its volume, settings and footer.
 ///
-/// The MenuBarExtra `.window` style already is the system Liquid Glass panel.
-/// The sections inside it are frosted cards — a plain fill, not more glass,
-/// and no flat dividers — per Apple's rule: never glass on glass.
+/// The popover it lives in already is the system panel (Liquid Glass in
+/// macOS 26). The sections inside it are frosted cards — a plain fill, not
+/// more glass, and no flat dividers — per Apple's rule: never glass on glass.
 struct MenuContent: View {
     let monitor: OutputDeviceMonitor
     let volume: SoftwareVolumeController
+    let mixer: PerAppMixer
+    let priority: DevicePriorityController
     let keys: MediaKeyInterceptor
     let loginItem: LoginItem
     let reporter: ProblemReporter
+    /// Half the height of the screen the icon is on. The panel never
+    /// grows taller than this; beyond it the sections scroll inside.
+    /// (Set by MenuPopoverController, from the screen the status item is on.)
+    let panelHeightCap: CGFloat
+
+    /// The most room the sections area may take: the panel cap less the
+    /// header, volume slider, Report row, footer and padding (about 260).
+    private var sectionsCap: CGFloat { max(panelHeightCap - 260, 120) }
+
+    /// The sections' scroll position, for the thin custom scrollbar.
+    /// A struct, not a tuple: `onScrollGeometryChange` needs its value
+    /// type to conform to Equatable, and tuples cannot.
+    private struct ScrollPosition: Equatable {
+        var offsetY: CGFloat = 0
+        var contentHeight: CGFloat = 0
+        var containerHeight: CGFloat = 0
+    }
+
+    /// Settings start collapsed — the panel opens showing the output, the
+    /// volume and the two feature summaries, not every row at once.
+    @State private var settingsExpanded = false
+    /// The sections' full height, measured as they open and close. The
+    /// scroll area below is capped from this, so the panel never grows
+    /// taller than the screen (see the ScrollView).
+    @State private var sectionsHeight: CGFloat?
+    /// The scroll position inside the sections area, for the thin custom
+    /// scrollbar beside it (see the HStack below).
+    @State private var scrollOffsetY: CGFloat = 0
+    @State private var scrollContentHeight: CGFloat = 0
+    @State private var scrollContainerHeight: CGFloat = 0
+
+    /// The sections area's actual height: its measured height, capped.
+    private var sectionsAreaHeight: CGFloat {
+        sectionsHeight.map { min($0, sectionsCap) } ?? min(200, sectionsCap)
+    }
+
+    /// The custom scrollbar thumb (zero when everything fits, so the
+    /// bar is hidden). The bar is an indicator only — scrolling is by
+    /// trackpad or mouse wheel, as before.
+    private var scrollThumbHeight: CGFloat {
+        guard scrollContentHeight > scrollContainerHeight, scrollContainerHeight > 0 else { return 0 }
+        return max(24, scrollContainerHeight * (scrollContainerHeight / scrollContentHeight))
+    }
+    private var scrollThumbOffset: CGFloat {
+        guard scrollContentHeight > scrollContainerHeight else { return 0 }
+        let maxScroll = scrollContentHeight - scrollContainerHeight
+        guard maxScroll > 0 else { return 0 }
+        return (scrollOffsetY / maxScroll) * (scrollContainerHeight - scrollThumbHeight)
+    }
 
     private var needsSoftwareVolume: Bool {
         if case .ready(_, .software) = monitor.state { return true }
@@ -19,43 +70,131 @@ struct MenuContent: View {
     }
 
     var body: some View {
+        // The sections live in a ScrollView whose height is the sections'
+        // measured height, capped so the whole panel never grows taller
+        // than half the screen (panelHeightCap). Below the cap the panel
+        // grows and shrinks freely with its sections — expanding a section
+        // grows it downward, collapsing one shrinks it from the bottom,
+        // and the popover keeps the top pinned under the menu bar. Above
+        // the cap the panel stops growing and the sections scroll inside
+        // instead, so Quit stays reachable. The header, volume slider,
+        // Report row and footer stay outside the scroll area, so they are
+        // always visible. (A ScrollView with no height at all collapses
+        // the panel to a thin strip, and a locked height hid expanded
+        // content below the fold — both were tried before — which is why
+        // the height here is measured and capped, not fixed or open.)
+        // The scrollbar is a thin custom bar in its own gutter beside
+        // the sections, not the system scrollbar floating over the cards.
         VStack(alignment: .leading, spacing: 12) {
             OutputHeader(state: monitor.state, softwareVolumeOn: volume.isEnabled)
             if needsSoftwareVolume, case .running = volume.status {
                 VolumeCard(volume: volume)
             }
-            if needsSoftwareVolume, keys.needsAccessibility, volume.isEnabled {
-                AccessibilityNotice()
-            }
-            // Settings as one frosted card, rows separated by a hairline inside it.
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Settings")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .padding(.bottom, 10)
-                if needsSoftwareVolume {
-                    SoftwareVolumeRow(volume: volume)
-                    Rectangle()
-                        .fill(.primary.opacity(0.12))
-                        .frame(height: 0.5)
-                        .padding(.vertical, 10)
+            HStack(alignment: .top, spacing: 8) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if needsSoftwareVolume, case .running = volume.status {
+                            PerAppMixerSection(mixer: mixer)
+                        }
+                        DevicePrioritySection(priority: priority, monitor: monitor)
+                        if needsSoftwareVolume, keys.needsAccessibility, volume.isEnabled {
+                            AccessibilityNotice()
+                        }
+                        // Settings as one frosted card, rows separated by a hairline inside it.
+                        // A plain button header, not a DisclosureGroup — the disclosure's
+                        // label renders its own font and only its chevron is tappable,
+                        // so the section looked different and would not open.
+                        VStack(alignment: .leading, spacing: 0) {
+                            Button {
+                                settingsExpanded.toggle()
+                            } label: {
+                                HStack {
+                                    Text("Settings")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.secondary)
+                                    Spacer()
+                                    Image(systemName: settingsExpanded ? "chevron.up" : "chevron.down")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            if settingsExpanded {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    if needsSoftwareVolume {
+                                        SoftwareVolumeRow(volume: volume)
+                                        Rectangle()
+                                            .fill(.primary.opacity(0.12))
+                                            .frame(height: 0.5)
+                                            .padding(.vertical, 10)
+                                        VolumeSettingsRows(volume: volume)
+                                        Rectangle()
+                                            .fill(.primary.opacity(0.12))
+                                            .frame(height: 0.5)
+                                            .padding(.vertical, 10)
+                                    }
+                                    LoginItemRow(loginItem: loginItem)
+                                }
+                                .padding(.top, 10)
+                            }
+                        }
+                        .padding(12)
+                        .frostedCard(cornerRadius: 16)
+                    }
+                    .onGeometryChange(for: CGSize.self) { proxy in proxy.size } action: { size in
+                        if sectionsHeight != size.height {
+                            sectionsHeight = size.height
+                        }
+                    }
                 }
-                LoginItemRow(loginItem: loginItem)
+                .scrollIndicators(.hidden)
+                .onScrollGeometryChange(for: ScrollPosition.self) { geometry in
+                    ScrollPosition(
+                        offsetY: geometry.contentOffset.y,
+                        contentHeight: geometry.contentSize.height,
+                        containerHeight: geometry.containerSize.height
+                    )
+                } action: { _, newValue in
+                    scrollOffsetY = newValue.offsetY
+                    scrollContentHeight = newValue.contentHeight
+                    scrollContainerHeight = newValue.containerHeight
+                }
+                .frame(height: sectionsAreaHeight)
+                if scrollContentHeight > scrollContainerHeight {
+                    ZStack(alignment: .top) {
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(.primary.opacity(0.15))
+                            .frame(width: 4)
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(.primary.opacity(0.45))
+                            .frame(width: 4, height: scrollThumbHeight)
+                            .offset(y: scrollThumbOffset)
+                    }
+                    .frame(width: 4, height: sectionsAreaHeight)
+                } else {
+                    // Nothing to scroll: keep the same 4-point gutter so the
+                    // cards do not jump sideways when the bar appears.
+                    Color.clear.frame(width: 4, height: sectionsAreaHeight)
+                }
             }
-            .padding(12)
-            .frostedCard(cornerRadius: 16)
+            // Report a problem is a quiet footer row now, not a whole card.
             ReportProblemButton(reporter: reporter)
-                .padding(12)
-                .frostedCard(cornerRadius: 16)
             MenuFooter()
         }
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 16)
         .frame(width: 304, alignment: .leading)
-        // No glass here. The MenuBarExtra `.window` style already is a system
-        // Liquid Glass panel — Apple draws the background, radius, edge and
-        // shadow. Drawing a second glass surface on top of it (glass on
-        // glass) is against the Human Interface Guidelines and is what made
-        // the corners and borders wrong.
+        .fixedSize(horizontal: false, vertical: true)
+        .onAppear {
+            // The menu just opened: find the mixer apps' current processes
+            // (an app that relaunched has new process IDs) and rebuild taps.
+            mixer.refreshRunningProcesses(RunningAppDiscovery.processes(for: mixer.apps.map(\.bundleID)))
+        }
+        // No glass here. The popover draws its own system panel (Liquid
+        // Glass in macOS 26). Drawing a second glass surface on top of it
+        // (glass on glass) is against the Human Interface Guidelines and is
+        // what made the corners and borders wrong in 1.2.x.
     }
 }
 
@@ -103,15 +242,11 @@ private struct ReportProblemButton: View {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "exclamationmark.bubble")
+                    .foregroundStyle(.secondary)
                     .frame(width: 18)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Report a Problem…")
-                    Text("Opens a GitHub issue with your setup filled in.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                Text("Report a Problem…")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
                 Spacer()
                 Image(systemName: "arrow.up.forward")
                     .font(.caption)

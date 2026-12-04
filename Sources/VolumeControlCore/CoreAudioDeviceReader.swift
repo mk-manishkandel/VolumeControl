@@ -26,6 +26,65 @@ public struct CoreAudioDeviceReader: AudioDeviceReading {
         )
     }
 
+    /// Every output device currently available. A device that can't be read
+    /// is skipped rather than hiding the rest.
+    public func allOutputDevices() throws(AudioDeviceError) -> [OutputDevice] {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyDevices,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var size: UInt32 = 0
+        var status = AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size)
+        guard status == noErr else { throw .coreAudio(status: status, while: "listing the sound outputs") }
+        let count = Int(size) / MemoryLayout<AudioDeviceID>.size
+        // A raw buffer, not `&ids`: `&array` points at the array struct,
+        // not at its elements, so Core Audio would write over the struct.
+        let buffer = UnsafeMutablePointer<AudioDeviceID>.allocate(capacity: max(count, 1))
+        defer { buffer.deallocate() }
+        status = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, buffer)
+        guard status == noErr else { throw .coreAudio(status: status, while: "listing the sound outputs") }
+        return (0..<count).compactMap { index in
+            let id = buffer[index]
+            guard id != kAudioObjectUnknown else { return nil }
+            // Only sound outputs belong here. The device list also contains
+            // input-only devices (microphones), which have no output streams
+            // and must never appear as an output to switch to.
+            guard hasOutputStreams(id) else { return nil }
+            guard let device = try? device(for: id) else { return nil }
+            // Never list VolumeControl's own private aggregate devices —
+            // they are plumbing, not outputs the person can choose.
+            guard !device.uid.hasPrefix("io.github.mk-manishkandel.VolumeControl.") else { return nil }
+            return device
+        }
+    }
+
+    /// Whether the device can play sound out: it has at least one output stream.
+    /// Microphones and other input-only devices have none.
+    private func hasOutputStreams(_ id: AudioDeviceID) -> Bool {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyStreams,
+            mScope: kAudioDevicePropertyScopeOutput,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(id, &address, 0, nil, &size) == noErr else { return false }
+        return size > 0
+    }
+
+    private func device(for id: AudioDeviceID) throws(AudioDeviceError) -> OutputDevice {
+        let transportCode: UInt32 = try readValue(
+            of: id, selector: kAudioDevicePropertyTransportType, step: "reading the connection type"
+        )
+        return OutputDevice(
+            id: id,
+            uid: try readString(of: id, selector: kAudioDevicePropertyDeviceUID, step: "reading the device id"),
+            name: try readString(of: id, selector: kAudioObjectPropertyName, step: "reading the device name"),
+            transport: AudioTransport(coreAudioCode: transportCode),
+            hasVolumeControl: try hasMainVolumeControl(id)
+        )
+    }
+
     /// Whether macOS shows a working volume slider for the device.
     private func hasMainVolumeControl(_ id: AudioDeviceID) throws(AudioDeviceError) -> Bool {
         var address = AudioObjectPropertyAddress(

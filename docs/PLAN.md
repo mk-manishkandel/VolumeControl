@@ -81,7 +81,10 @@ Each `VolumeBackend` (System, Software, later DDC) offers the same small interfa
 | M2 | Software volume engine | Slider in the menu changes TV loudness smoothly, with no crackles or noticeable delay | Done (1.0.0) |
 | M3 | Volume keys and on-screen display | Keys control the TV; built-in speakers still work normally | Done (1.0.0) |
 | M4 | Memory and polish | Per-device levels restored, launch at login, handles sleep, wake and unplugging | Done (1.0.0) |
-| M5 | DDC backend | A DDC monitor gets hardware volume; falls back to software when DDC doesn't answer | Planned (1.3) |
+| M5 | DDC backend | A DDC monitor gets hardware volume; falls back to software when DDC doesn't answer | Planned (later) |
+| M6 | Configurable steps, scroll & cap | Key-press step size is a setting, scrolling over the icon changes the volume, and a per-device maximum cap is enforced everywhere | Done (1.3.0) |
+| M7 | Per-app volume mixer | A slider and mute per app, remembered per app, one tap per app, master tap excludes tapped apps | Done (1.3.0) |
+| M8 | Auto-switching / device priority | A priority list: headphones connecting switches to them, the current output disappearing falls back without blasting the speakers | Done (1.3.0) |
 
 ## Testing
 

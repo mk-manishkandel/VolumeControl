@@ -7,40 +7,12 @@ struct VolumeControlApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        @Bindable var iconVisibility = appDelegate.iconVisibility
-        MenuBarExtra(isInserted: $iconVisibility.isShown) {
-            MenuContent(
-                monitor: appDelegate.monitor,
-                volume: appDelegate.volume,
-                keys: appDelegate.keys,
-                loginItem: appDelegate.loginItem,
-                reporter: appDelegate.reporter
-            )
-            .background(WindowReader { [menuWindow = appDelegate.menuWindow] in menuWindow.attach($0) })
-        } label: {
-            MenuBarIcon(volume: appDelegate.volume)
-        }
-        .menuBarExtraStyle(.window)
-    }
-}
-
-/// The menu bar icon, drawn like the macOS Sound icon: while VolumeControl controls the
-/// output, the speaker's waves show the level and it is crossed out when muted.
-/// Otherwise it is a plain speaker, since macOS's own icon shows that device's level.
-private struct MenuBarIcon: View {
-    let volume: SoftwareVolumeController
-
-    var body: some View {
-        switch volume.status {
-        case .running where volume.isMuted:
-            Image(systemName: "speaker.slash.fill")
-                .accessibilityLabel("VolumeControl, muted")
-        case .running:
-            Image(systemName: "speaker.wave.3.fill", variableValue: volume.level)
-                .accessibilityLabel("VolumeControl, \(Int((volume.level * 100).rounded())) percent")
-        case .notNeeded, .off, .failed:
-            Image(systemName: "speaker.fill")
-                .accessibilityLabel("VolumeControl")
+        // No window scenes: the app lives in the menu bar, driven by the
+        // AppDelegate, which puts a status item there and opens the panel
+        // as a popover (see MenuPopoverController). Settings exists only
+        // because a SwiftUI App needs at least one scene.
+        Settings {
+            EmptyView()
         }
     }
 }
@@ -55,11 +27,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     )
     let volume = SoftwareVolumeController(
         engine: CoreAudioSoftwareVolumeEngine(),
-        store: UserDefaultsVolumeStore()
+        store: UserDefaultsVolumeStore(),
+        preferencesStore: UserDefaultsVolumePreferencesStore()
+    )
+    let mixer = PerAppMixer(
+        engine: CoreAudioPerAppVolumeEngine(),
+        store: UserDefaultsAppVolumeStore()
+    )
+    let priority = DevicePriorityController(
+        store: UserDefaultsDevicePriorityStore(),
+        switcher: CoreAudioOutputSwitcher()
     )
     let loginItem = LoginItem()
     let iconVisibility = MenuBarIconVisibility()
-    let menuWindow = MenuWindowTracker()
+    private var popoverController: MenuPopoverController?
     private let hud = VolumeHUD()
     private(set) lazy var keys = MediaKeyInterceptor { [weak self] event, fine in
         self?.handleVolumeKey(event, fine: fine) ?? false
@@ -71,12 +52,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let wakeSettleDelay: Duration = .seconds(1)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        monitor.onStateChange = { [volume, iconVisibility] state in
+        // When the mixer starts tapping an app, the master tap must leave
+        // that app alone, or it would play twice. Translating a process ID
+        // can fail for a process that just quit; those are left out.
+        mixer.onTappedProcessesChange = { [weak self] pids in
+            guard let self else { return }
+            let objectIDs = pids.compactMap { pid in
+                try? CoreAudioProcessTranslator.processObjectID(forPID: pid)
+            }
+            self.volume.setExcludedProcesses(objectIDs)
+        }
+        monitor.onStateChange = { [volume, mixer, priority, monitor, iconVisibility] state in
             volume.update(for: state)
             iconVisibility.outputChanged(to: state)
+            if case let .ready(device, .software) = state {
+                mixer.updateOutput(uid: device.uid)
+            } else {
+                mixer.updateOutput(uid: nil)
+            }
+            if case let .ready(device, _) = state {
+                priority.noteDevices(monitor.availableDevices, currentUID: device.uid)
+            } else {
+                priority.noteDevices(monitor.availableDevices, currentUID: nil)
+            }
         }
         showIconOnFirstLaunch()
-        menuWindow.startClosingOnEscape()
+        popoverController = MenuPopoverController(
+            monitor: monitor,
+            volume: volume,
+            mixer: mixer,
+            priority: priority,
+            keys: keys,
+            loginItem: loginItem,
+            reporter: reporter,
+            iconVisibility: iconVisibility,
+            onIconScroll: { [weak self] delta in self?.handleIconScroll(delta) }
+        )
         monitor.start()
         keys.start()
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -107,8 +118,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let wakeObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
         }
-        menuWindow.stop()
+        popoverController?.stop()
         keys.stop()
+        mixer.shutdown()
         volume.shutdown()
         monitor.stop()
     }
@@ -133,10 +145,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !(event.key == .mute && event.isRepeat) else { return true }
 
         volume.press(event.key, fine: fine)
-        // With the menu panel open, its slider already shows the change.
-        if !menuWindow.isOpen, case let .running(deviceName) = volume.status {
+        showHUDIfMenuClosed()
+        return true
+    }
+
+    /// Scrolling over the menu bar icon changes the volume by the configured
+    /// step, with the same on-screen display as the volume keys.
+    func handleIconScroll(_ deltaY: Double) {
+        guard volume.scroll(by: deltaY) else { return }
+        showHUDIfMenuClosed()
+    }
+
+    /// With the menu panel open, its slider already shows the change.
+    private func showHUDIfMenuClosed() {
+        if popoverController?.isOpen == true { return }
+        if case let .running(deviceName) = volume.status {
             hud.show(deviceName: deviceName, level: volume.level, isMuted: volume.isMuted)
         }
-        return true
     }
 }

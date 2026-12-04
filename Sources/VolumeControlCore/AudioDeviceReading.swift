@@ -1,3 +1,5 @@
+import CoreAudio
+
 /// A Core Audio call that failed.
 public enum AudioDeviceError: Error, Sendable, Equatable {
     /// Reading devices or listening for changes failed.
@@ -25,6 +27,14 @@ public protocol SoftwareVolumeEngine: AnyObject {
     func stop()
     /// Sets the gain (0 to 1). Takes effect on the next audio buffer.
     func setGain(_ gain: Float)
+    /// Processes the global tap must leave alone, because they have their own
+    /// per-app tap. The next `start` excludes them; engines without per-app
+    /// support ignore this.
+    func setExcludedProcesses(_ processIDs: [AudioObjectID])
+}
+
+extension SoftwareVolumeEngine {
+    public func setExcludedProcesses(_ processIDs: [AudioObjectID]) {}
 }
 
 /// Reads the current sound output. Real code talks to Core Audio; tests use a fake.
@@ -32,6 +42,16 @@ public protocol SoftwareVolumeEngine: AnyObject {
 public protocol AudioDeviceReading {
     /// The device macOS is sending sound to, or nil if there is none.
     func defaultOutputDevice() throws(AudioDeviceError) -> OutputDevice?
+    /// Every output device currently available. Used by auto-switching to
+    /// see what it can fall back to; defaults to just the default output.
+    func allOutputDevices() throws(AudioDeviceError) -> [OutputDevice]
+}
+
+extension AudioDeviceReading {
+    public func allOutputDevices() throws(AudioDeviceError) -> [OutputDevice] {
+        guard let device = try defaultOutputDevice() else { return [] }
+        return [device]
+    }
 }
 
 /// Tells the app when the sound output, or the list of devices, changes.

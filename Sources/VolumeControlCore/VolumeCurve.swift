@@ -19,14 +19,20 @@ public enum VolumeCurve {
     /// The level after pressing a volume key. Levels between steps snap to the
     /// next step in the key's direction. Mute leaves the level unchanged.
     public static func step(from level: Double, key: VolumeKey, fine: Bool) -> Double {
-        let steps = Double(fine ? fineStepCount : stepCount)
+        step(from: level, key: key, fine: fine, stepCount: stepCount)
+    }
+
+    /// The same, with a configured number of steps from 0 to 100%. A fine press
+    /// (Shift+Option) moves a quarter of the configured step, as in macOS.
+    public static func step(from level: Double, key: VolumeKey, fine: Bool, stepCount: Int) -> Double {
+        let steps = Double(fine ? max(stepCount, 1) * 4 : max(stepCount, 1))
         let position = clamp(level) * steps
         switch key {
         case .up: return clamp((floor(position + stepTolerance) + 1) / steps)
         case .down: return clamp((ceil(position - stepTolerance) - 1) / steps)
         case .mute: return clamp(level)
         }
-    }
+    } 
 
     /// Cubic curve: each step on the slider sounds like an even change.
     /// The result is never above 1, so sound is never made louder than the original.

@@ -23,6 +23,9 @@ public final class CoreAudioSoftwareVolumeEngine: SoftwareVolumeEngine {
     private let gainStore = GainStore()
     private let ioQueue = DispatchQueue(label: "VolumeControl.audio", qos: .userInteractive)
     private var running: Running?
+    /// Processes with their own per-app tap, left out of the global tap so
+    /// they don't play twice. Applied the next time the tap is created.
+    private var excludedProcesses: [AudioObjectID] = []
 
     public init() {}
 
@@ -30,9 +33,13 @@ public final class CoreAudioSoftwareVolumeEngine: SoftwareVolumeEngine {
         gainStore.set(gain)
     }
 
+    public func setExcludedProcesses(_ processIDs: [AudioObjectID]) {
+        excludedProcesses = processIDs
+    }
+
     public func start(outputUID: String) throws(AudioDeviceError) {
         stop()
-        let tap = try Self.createTap()
+        let tap = try createTap()
         do throws(AudioDeviceError) {
             let aggregateID = try Self.createAggregate(outputUID: outputUID, tapUID: tap.uid)
             do throws(AudioDeviceError) {
@@ -59,9 +66,11 @@ public final class CoreAudioSoftwareVolumeEngine: SoftwareVolumeEngine {
 
     // MARK: - Tap
 
-    private static func createTap() throws(AudioDeviceError) -> (id: AudioObjectID, uid: String) {
-        let ownProcess = try ownProcessObjectID()
-        let description = CATapDescription(stereoGlobalTapButExcludeProcesses: [ownProcess])
+    /// The global tap, excluding this app and any processes with their own
+    /// per-app tap. Instance method because the exclusion list is state.
+    private func createTap() throws(AudioDeviceError) -> (id: AudioObjectID, uid: String) {
+        let ownProcess = try Self.ownProcessObjectID()
+        let description = CATapDescription(stereoGlobalTapButExcludeProcesses: [ownProcess] + excludedProcesses)
         description.name = "VolumeControl"
         description.isPrivate = true
         description.muteBehavior = .mutedWhenTapped

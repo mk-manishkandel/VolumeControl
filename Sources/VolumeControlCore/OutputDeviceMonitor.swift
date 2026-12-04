@@ -15,6 +15,10 @@ public final class OutputDeviceMonitor {
         didSet { onStateChange?(state) }
     }
 
+    /// Every output device currently available, updated on each refresh.
+    /// Empty until the first refresh, or when the list can't be read.
+    public private(set) var availableDevices: [OutputDevice] = []
+
     /// Called after every new state, for example to start or stop software volume.
     public var onStateChange: (@MainActor (State) -> Void)?
 
@@ -41,6 +45,7 @@ public final class OutputDeviceMonitor {
     }
 
     public func refresh() {
+        availableDevices = (try? reader.allOutputDevices()) ?? []
         state = Self.readState(using: reader)
     }
 

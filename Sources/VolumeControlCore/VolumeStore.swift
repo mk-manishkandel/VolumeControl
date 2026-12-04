@@ -5,18 +5,25 @@ import os
 public struct DeviceVolume: Codable, Equatable, Sendable {
     public let level: Double
     public let isMuted: Bool
+    /// The highest level this device is allowed to reach (0 to 1). 1 means no
+    /// cap: keys, slider, scroll and presets can all reach full volume.
+    public let maxLevel: Double
 
-    public init(level: Double, isMuted: Bool) {
+    public init(level: Double, isMuted: Bool, maxLevel: Double = 1) {
         self.level = VolumeCurve.clamp(level)
         self.isMuted = isMuted
+        self.maxLevel = VolumeCurve.clamp(maxLevel)
     }
 
-    /// Decoding goes through `init` so a saved level is always kept between 0 and 1.
+    /// Decoding goes through `init` so saved levels are always kept between 0
+    /// and 1. Volumes saved before the cap existed have no `maxLevel`, so they
+    /// decode as uncapped rather than failing.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             level: try container.decode(Double.self, forKey: .level),
-            isMuted: try container.decode(Bool.self, forKey: .isMuted)
+            isMuted: try container.decode(Bool.self, forKey: .isMuted),
+            maxLevel: try container.decodeIfPresent(Double.self, forKey: .maxLevel) ?? 1
         )
     }
 }

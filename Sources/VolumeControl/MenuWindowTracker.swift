@@ -14,11 +14,26 @@ final class MenuWindowTracker {
 
     func attach(_ window: NSWindow?) {
         self.window = window
-        // Deliberately nothing else. The MenuBarExtra `.window` style is a
-        // system Liquid Glass panel in macOS 26: Apple draws its background,
-        // corner radius, edge and shadow. Overriding them — transparent
-        // window, manual layer corner radius, custom glass on top — is what
-        // kept producing a second border and square corners. Leave it alone.
+        // Deliberately nothing else here. The MenuBarExtra `.window` style is
+        // a system Liquid Glass panel in macOS 26: Apple draws its
+        // background, corner radius, edge and shadow, and the system places
+        // it under the menu bar icon. Overriding how it looks kept producing
+        // a second border and square corners. Moving it is different — see
+        // anchorTop below — and only ever moves it, never draws anything.
+    }
+
+    /// Pins the panel's top just under the menu bar on its screen, if it has
+    /// drifted. Called from MenuContent after every size change (see the
+    /// onGeometryChange there): a window keeps its bottom-left origin when
+    /// its height changes, so expanding a section grows the panel down but
+    /// collapsing one shrinks it from the top, and the system does not put
+    /// it back. Anchoring after SwiftUI has laid out the new size sticks —
+    /// the earlier resize observer did not, because the layout undid it.
+    func anchorTop() {
+        guard let window, let screen = window.screen ?? NSScreen.main else { return }
+        let top = screen.visibleFrame.maxY
+        guard abs(window.frame.maxY - top) > 0.5 else { return }
+        window.setFrameTopLeftPoint(NSPoint(x: window.frame.minX, y: top))
     }
 
     /// Closes the panel when Esc is pressed in it. An info popover has its own window,

@@ -1,3 +1,4 @@
+import CoreAudio
 import Observation
 
 /// Runs software volume for the current output when it needs it, and holds the volume level.
@@ -16,10 +17,20 @@ public final class SoftwareVolumeController {
 
     public private(set) var status: Status = .notNeeded
     /// The current device's level: its saved level, or full volume for a device not seen before.
+    /// Never above the device's maximum cap (see `maxLevel`).
     public private(set) var level: Double = 1
     public private(set) var isEnabled = true
     /// Muted sound is silent, but the level is kept for when it is unmuted.
     public private(set) var isMuted = false
+    /// The current device's maximum cap, as a level from 0 to 1. 1 means no cap.
+    public private(set) var maxLevel: Double = 1
+    /// Global preferences: key-press step size and scroll-over-icon.
+    public private(set) var preferences: VolumePreferences
+    /// Scroll-wheel movement not yet turned into a step, in points.
+    private var scrollRemainder: Double = 0
+    /// One scroll step needs this much wheel movement. A trackpad gesture sends
+    /// many small deltas; a mouse wheel sends about 10 points per notch.
+    private static let scrollPointsPerStep: Double = 10
 
     /// Whether the app, rather than macOS, should act on the volume keys right now.
     public var handlesVolumeKeys: Bool {
@@ -32,10 +43,58 @@ public final class SoftwareVolumeController {
     private var engineDevice: OutputDevice?
 
     private let store: any VolumeStore
+    private let preferencesStore: any VolumePreferencesStore
 
-    public init(engine: any SoftwareVolumeEngine, store: any VolumeStore = InMemoryVolumeStore()) {
+    public init(
+        engine: any SoftwareVolumeEngine,
+        store: any VolumeStore = InMemoryVolumeStore(),
+        preferencesStore: any VolumePreferencesStore = InMemoryVolumePreferencesStore()
+    ) {
         self.engine = engine
         self.store = store
+        self.preferencesStore = preferencesStore
+        self.preferences = preferencesStore.preferences()
+    }
+
+    /// Changes the key-press step size and saves it. The fine (Shift+Option)
+    /// step follows automatically: a quarter of the configured step.
+    public func setStepCount(_ stepCount: Int) {
+        preferences = VolumePreferences(stepCount: stepCount, scrollToChangeVolume: preferences.scrollToChangeVolume)
+        preferencesStore.save(preferences)
+    }
+
+    /// Turns scroll-over-icon on or off and saves it.
+    public func setScrollToChangeVolume(_ enabled: Bool) {
+        preferences = VolumePreferences(stepCount: preferences.stepCount, scrollToChangeVolume: enabled)
+        preferencesStore.save(preferences)
+    }
+
+    /// Sets the current device's maximum cap (0 to 1), lowers the level to it
+    /// when the level is above it, and saves both. 1 removes the cap.
+    public func setMaximumLevel(_ cap: Double) {
+        maxLevel = VolumeCurve.clamp(cap)
+        level = min(level, maxLevel)
+        sendGain()
+        saveVolume()
+    }
+
+    /// Scrolls the volume by one configured step per 10 points of wheel
+    /// movement. Positive movement (scrolling up) raises the volume, as with
+    /// the volume keys. Returns true when the level actually changed.
+    /// Ignored while software volume is not running or scrolling is off.
+    public func scroll(by deltaY: Double) -> Bool {
+        guard handlesVolumeKeys, preferences.scrollToChangeVolume else { return false }
+        scrollRemainder += deltaY
+        var changed = false
+        while scrollRemainder >= Self.scrollPointsPerStep {
+            scrollRemainder -= Self.scrollPointsPerStep
+            changed = press(.up, fine: false) || changed
+        }
+        while scrollRemainder <= -Self.scrollPointsPerStep {
+            scrollRemainder += Self.scrollPointsPerStep
+            changed = press(.down, fine: false) || changed
+        }
+        return changed
     }
 
     /// Stops and starts the engine for the same device, keeping the level. Used after the
@@ -52,48 +111,65 @@ public final class SoftwareVolumeController {
     }
 
     /// Sets the level from the slider. Like macOS, moving the slider unmutes.
+    /// The level is never set above the device's maximum cap.
     public func setLevel(_ newLevel: Double) {
-        level = VolumeCurve.clamp(newLevel)
+        level = min(VolumeCurve.clamp(newLevel), maxLevel)
         isMuted = false
         sendGain()
         saveVolume()
     }
 
     /// Acts on a volume key. Up and down unmute, as in macOS; mute toggles.
-    public func press(_ key: VolumeKey, fine: Bool) {
-        guard handlesVolumeKeys else { return }
+    /// Steps use the configured step size, and the level never goes above the
+    /// device's maximum cap. Returns true when anything actually changed.
+    @discardableResult
+    public func press(_ key: VolumeKey, fine: Bool) -> Bool {
+        guard handlesVolumeKeys else { return false }
+        let oldLevel = level
+        let oldMuted = isMuted
         switch key {
         case .mute:
             isMuted.toggle()
         case .up, .down:
-            level = VolumeCurve.step(from: level, key: key, fine: fine)
+            level = min(VolumeCurve.step(from: level, key: key, fine: fine, stepCount: preferences.stepCount), maxLevel)
             isMuted = false
         }
         sendGain()
         saveVolume()
+        return level != oldLevel || isMuted != oldMuted
     }
 
     private func sendGain() {
         engine.setGain(isMuted ? 0 : VolumeCurve.gain(for: level))
     }
 
-    /// Remembers the level for the device software volume is running on.
+    /// Remembers the level, mute and maximum cap for the device software volume is running on.
     private func saveVolume() {
         guard let device = engineDevice else { return }
-        store.save(DeviceVolume(level: level, isMuted: isMuted), forDeviceUID: device.uid)
+        store.save(DeviceVolume(level: level, isMuted: isMuted, maxLevel: maxLevel), forDeviceUID: device.uid)
     }
 
-    /// A device seen before gets its last volume; a new one starts at full volume,
-    /// so sound doesn't change when software volume takes over.
+    /// A device seen before gets its last volume and cap; a new one starts at
+    /// full volume with no cap, so sound doesn't change when software volume
+    /// takes over. A saved level above the saved cap is lowered to the cap.
     private func restoreVolume(for device: OutputDevice) {
         let saved = store.volume(forDeviceUID: device.uid)
-        level = saved?.level ?? 1
+        maxLevel = saved?.maxLevel ?? 1
+        level = min(saved?.level ?? 1, maxLevel)
         isMuted = saved?.isMuted ?? false
     }
 
     public func setEnabled(_ enabled: Bool) {
         isEnabled = enabled
         apply()
+    }
+
+    /// Tells the engine which processes have their own per-app tap, so the
+    /// global tap leaves them alone. Restarts the engine when it is running,
+    /// so the new exclusion takes effect.
+    public func setExcludedProcesses(_ processIDs: [AudioObjectID]) {
+        engine.setExcludedProcesses(processIDs)
+        restartEngine()
     }
 
     public func shutdown() {
