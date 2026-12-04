@@ -15,6 +15,8 @@ Make the Mac's volume keys work when sound goes to the LG TV over HDMI, with an 
 
 LG TVs generally don't answer DDC/CI, so the TV uses **software volume**. DDC is a later milestone, for when a monitor is connected.
 
+> **Update (1.2.2):** software volume also works for external monitors. Any output macOS can't control, TV or monitor, uses it until DDC is added.
+
 ## How it works
 
 1. **Follow the sound output.** Listen for changes to the default output device in Core Audio.

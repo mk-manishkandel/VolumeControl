@@ -2,6 +2,12 @@
 
 All notable changes to VolumeControl. Versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+
+- Monitors are now treated as first-class, not just TVs. The menu shows a display icon for monitors and a TV icon for TVs, and its wording covers both. Software volume already worked for monitors; this release makes the app and docs say so.
+
 ## [1.2.1] - 2026-12-04
 
 ### Changed

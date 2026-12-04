@@ -32,3 +32,23 @@ struct AudioTransportTests {
         #expect(AudioTransport.displayPort.displayName == "DisplayPort")
     }
 }
+
+@Suite("OutputDevice kind")
+struct OutputDeviceKindTests {
+    private func device(_ name: String, _ transport: AudioTransport) -> OutputDevice {
+        OutputDevice(id: 1, uid: name, name: name, transport: transport, hasVolumeControl: false)
+    }
+
+    @Test("an HDMI device with TV in its name is a TV")
+    func recognisesTV() {
+        #expect(device("LG TV", .hdmi).isLikelyTV)
+        #expect(device("SAMSUNG TV", .hdmi).isLikelyTV)
+    }
+
+    @Test("monitors, and names that only contain the letters, are not TVs")
+    func recognisesMonitors() {
+        #expect(!device("DELL U2723QE", .displayPort).isLikelyTV)
+        #expect(!device("LG HDR 4K", .hdmi).isLikelyTV)
+        #expect(!device("ASUS TVX27", .hdmi).isLikelyTV)
+    }
+}

@@ -7,7 +7,7 @@ Thanks for helping. Bug reports, fixes and ideas are all welcome.
 Open an [issue](https://github.com/mk-manishkandel/VolumeControl/issues/new/choose) with:
 
 - your macOS version and Mac model
-- the sound output (for example "LG TV over HDMI") and how it's connected
+- the sound output (for example "LG TV over HDMI" or "Dell monitor over USB-C") and how it's connected
 - what you did, what you expected, and what happened
 - the app's log, if you can. Run this in Terminal, reproduce the problem, then paste the output:
   ```bash

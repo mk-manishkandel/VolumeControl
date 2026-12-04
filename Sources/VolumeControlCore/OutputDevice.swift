@@ -55,3 +55,12 @@ public struct OutputDevice: Sendable, Equatable {
         self.hasVolumeControl = hasVolumeControl
     }
 }
+
+extension OutputDevice {
+    /// Whether this looks like a TV rather than a monitor, going by its name: TVs usually
+    /// report names such as "LG TV". Only used to pick an icon and wording.
+    public var isLikelyTV: Bool {
+        name.split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            .contains { $0.uppercased() == "TV" }
+    }
+}

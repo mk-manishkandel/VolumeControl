@@ -18,7 +18,7 @@ labels: bug
 - VolumeControl version (menu panel footer):
 - macOS version:
 - Mac model:
-- Sound output and connection (for example "LG TV over HDMI"):
+- Sound output and connection (for example "LG TV over HDMI" or "Dell monitor over USB-C"):
 
 **Log** (optional: run `/usr/bin/log stream --predicate 'subsystem == "io.github.mk-manishkandel.VolumeControl"'`, reproduce, paste here)
 ```

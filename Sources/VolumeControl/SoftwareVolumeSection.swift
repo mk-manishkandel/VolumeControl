@@ -81,9 +81,9 @@ private struct SoftwareVolumeInfo: View {
             InfoPoint(symbol: "checkmark.circle.fill", tint: .green, title: "On",
                       text: "Volume keys, the slider and mute control this device. Its level is remembered.")
             InfoPoint(symbol: "xmark.circle.fill", tint: .secondary, title: "Off",
-                      text: "Sound goes to the device at full level. Use the TV's own remote.")
+                      text: "Sound goes to the device at full level. Use the TV's remote or the monitor's buttons.")
             InfoPoint(symbol: "lightbulb.fill", tint: .yellow, title: "Tip",
-                      text: "Set the TV's own volume to a comfortable maximum once, then control it from the Mac.")
+                      text: "Set the TV's or monitor's own volume to a comfortable maximum once, then control it from the Mac.")
             InfoPoint(symbol: "lock.fill", tint: .blue, title: "Private",
                       text: "Audio is never recorded, saved or sent anywhere.")
         }

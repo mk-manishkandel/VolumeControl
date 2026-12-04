@@ -10,4 +10,4 @@ labels: enhancement
 **Why it would help**
 
 
-**Your setup** (if it's about a specific display or TV)
+**Your setup** (if it's about a specific TV or monitor)

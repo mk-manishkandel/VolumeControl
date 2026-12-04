@@ -28,7 +28,7 @@ When sound goes to a TV or monitor over HDMI, DisplayPort or USB-C, macOS greys 
 - **Native look:**
   - A Liquid Glass volume display, shown on the screen you're working on.
   - A menu bar icon whose waves show the level, like the macOS Sound icon.
-- **Remembers each device's volume:** your TV comes back at the level you left it. A device it hasn't seen before starts at 100%, so nothing jumps.
+- **Remembers each device's volume:** your TV or monitor comes back at the level you left it. A device it hasn't seen before starts at 100%, so nothing jumps.
 - **Stays out of the way:** for speakers and headphones that macOS controls itself, the keys keep working the normal macOS way.
 - **Follows your setup:**
   - Switching outputs, unplugging cables and waking from sleep are all handled.
@@ -36,6 +36,8 @@ When sound goes to a TV or monitor over HDMI, DisplayPort or USB-C, macOS greys 
 - **Safe:**
   - It never makes sound louder than the original.
   - If VolumeControl quits or crashes, sound goes straight to the device at full level again.
+
+Tested with an LG TV over HDMI and an external monitor. It works with any TV or monitor whose speakers macOS can't control, however it's connected.
 
 ## Requirements
 
@@ -54,7 +56,7 @@ When sound goes to a TV or monitor over HDMI, DisplayPort or USB-C, macOS greys 
    | Permission | Why |
    |---|---|
    | **Accessibility** | To catch the volume keys before macOS does |
-   | **System Audio Recording** | To lower the sound before it reaches the TV. Audio is never recorded, saved or sent anywhere. |
+   | **System Audio Recording** | To lower the sound before it reaches the TV or monitor. Audio is never recorded, saved or sent anywhere. |
 
 5. Turn on **Launch at login** in the menu if you want it to start automatically.
 
@@ -66,14 +68,14 @@ When sound goes to a TV or monitor over HDMI, DisplayPort or USB-C, macOS greys 
 
 The menu bar icon only appears while a TV or display without its own volume control is connected. With speakers macOS controls itself, VolumeControl stays out of the menu bar. To reach its menu then, open **VolumeControl** again from Applications or Spotlight.
 
-Set your TV's own volume once to a comfortable maximum, then control everything from the Mac.
+Set your TV's or monitor's own volume once to a comfortable maximum, then control everything from the Mac.
 
 ## How it works
 
 1. **Watches the sound output** through Core Audio, and checks whether the device has its own volume control.
 2. **Lowers the sound on the Mac** for a device without one:
    - A Core Audio *process tap* captures system sound and mutes the original.
-   - A private audio device sends the sound on to the TV, scaled by your volume level.
+   - A private audio device sends the sound on to the TV or monitor, scaled by your volume level.
    - The level is read without locks on the audio thread, and changes ramp smoothly so they never click.
 3. **Catches the volume keys** with an event tap, only while software volume is running.
 
@@ -111,9 +113,9 @@ open build/VolumeControl.app
 | Problem | Fix |
 |---|---|
 | The volume keys don't do anything | In System Settings → Privacy & Security → Accessibility, remove VolumeControl and add it again, then quit and reopen the app. |
-| No sound reaches the TV | Allow VolumeControl under Privacy & Security → Screen & System Audio Recording. Or turn **Software volume** off in the menu. |
+| No sound reaches the TV or monitor | Allow VolumeControl under Privacy & Security → Screen & System Audio Recording. Or turn **Software volume** off in the menu. |
 | The menu bar icon is missing | It's hidden while macOS controls the volume: open VolumeControl again from Applications or Spotlight to show it. Otherwise a menu bar manager or the notch may be hiding it. |
-| Sound stops after the TV changes format | Switch the output away and back, or turn **Software volume** off and on. |
+| Sound stops after the TV or monitor changes format | Switch the output away and back, or turn **Software volume** off and on. |
 
 **Reporting a problem:** click **Report a Problem…** in the menu. A new GitHub issue opens in your browser with your Mac model, macOS and app version, the sound output and the app's recent log filled in. Describe what happened and submit it. If VolumeControl crashed, it offers to report the crash the next time it opens, with the crash details added.
 
@@ -130,7 +132,7 @@ VolumeControl works entirely on your Mac. It doesn't record, save or send audio,
 ## Roadmap
 
 - **1.3:** DDC/CI hardware volume for monitors that support it, with software volume as the fallback.
-- Rebuild the audio path automatically when a TV changes its sample rate.
+- Rebuild the audio path automatically when a TV or monitor changes its sample rate.
 
 ## Contributing
 

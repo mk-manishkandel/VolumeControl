@@ -47,14 +47,14 @@ struct OutputHeader: View {
         case let .ready(device, .software):
             softwareVolumeOn
                 ? "\(device.transport.displayName) · Volume set by VolumeControl"
-                : "\(device.transport.displayName) · Full volume, use the TV's remote"
+                : "\(device.transport.displayName) · Full volume, set it on the \(device.isLikelyTV ? "TV" : "display")"
         case let .failed(message): message
         }
     }
 
     private var symbol: String {
         guard case let .ready(device, _) = state else { return "speaker.wave.2.fill" }
-        return Self.symbol(for: device.transport)
+        return Self.symbol(for: device)
     }
 
     private var tint: Color {
@@ -65,9 +65,9 @@ struct OutputHeader: View {
         }
     }
 
-    static func symbol(for transport: AudioTransport) -> String {
-        switch transport {
-        case .hdmi, .displayPort: "tv"
+    static func symbol(for device: OutputDevice) -> String {
+        switch device.transport {
+        case .hdmi, .displayPort: device.isLikelyTV ? "tv" : "display"
         case .builtIn: "laptopcomputer"
         case .bluetooth: "headphones"
         case .airPlay: "airplay.audio"
