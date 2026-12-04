@@ -1,7 +1,7 @@
 import SwiftUI
 import VolumeControlCore
 
-/// Mute button, slider and level, in a glass card, while software volume is running.
+/// Mute button, slider and level, in a frosted card on the system glass panel, while software volume is running.
 struct VolumeCard: View {
     let volume: SoftwareVolumeController
 
@@ -17,8 +17,13 @@ struct VolumeCard: View {
             }
             .glassIconButton()
             .help(volume.isMuted ? "Unmute" : "Mute")
-            Slider(value: Binding(get: { volume.level }, set: { volume.setLevel($0) }))
-                .controlSize(.small)
+            // The system Slider, not a custom-drawn one. Built with the
+            // macOS 26 SDK it picks up Liquid Glass automatically — the thumb
+            // becomes glass while it is dragged, per Apple's docs — with the
+            // right contrast in light and dark mode, and no manual track,
+            // gradient, stroke or shadow to fight the system.
+            Slider(value: Binding(get: { volume.level }, set: { volume.setLevel($0) }), in: 0...1)
+                .accessibilityLabel("Volume")
             Text(volume.isMuted ? "Muted" : "\(Int((volume.level * 100).rounded()))%")
                 .font(.callout)
                 .monospacedDigit()
@@ -26,7 +31,7 @@ struct VolumeCard: View {
                 .frame(width: 44, alignment: .trailing)
         }
         .padding(8)
-        .glassCard(cornerRadius: 14)
+        .frostedCard(cornerRadius: 16)
     }
 }
 
@@ -48,7 +53,7 @@ struct SoftwareVolumeRow: View {
                     Image(systemName: "info.circle")
                         .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain)
+                .glassIconButton()
                 .help("What is software volume?")
                 .popover(isPresented: $showsInfo, arrowEdge: .bottom) {
                     SoftwareVolumeInfo()
@@ -90,6 +95,8 @@ private struct SoftwareVolumeInfo: View {
         .font(.callout)
         .padding(16)
         .frame(width: 290)
+        // No glass here either. A SwiftUI popover is already a system Liquid
+        // Glass panel; its content is the content layer, not glass.
     }
 }
 
@@ -134,6 +141,6 @@ struct AccessibilityNotice: View {
             }
         }
         .padding(10)
-        .glassCard(cornerRadius: 12)
+        .frostedCard(cornerRadius: 16)
     }
 }

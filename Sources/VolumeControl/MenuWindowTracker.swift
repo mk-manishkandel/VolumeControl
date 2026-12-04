@@ -14,6 +14,11 @@ final class MenuWindowTracker {
 
     func attach(_ window: NSWindow?) {
         self.window = window
+        // Deliberately nothing else. The MenuBarExtra `.window` style is a
+        // system Liquid Glass panel in macOS 26: Apple draws its background,
+        // corner radius, edge and shadow. Overriding them — transparent
+        // window, manual layer corner radius, custom glass on top — is what
+        // kept producing a second border and square corners. Leave it alone.
     }
 
     /// Closes the panel when Esc is pressed in it. An info popover has its own window,

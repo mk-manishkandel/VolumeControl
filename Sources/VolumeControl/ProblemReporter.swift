@@ -80,21 +80,18 @@ final class ProblemReporter {
     }
 
     private func askToReportCrash() -> Bool {
-        let alert = NSAlert()
-        alert.messageText = "VolumeControl quit unexpectedly"
-        alert.informativeText = "Report it on GitHub to help get it fixed. A new issue opens in your browser with the crash details filled in, and nothing is sent until you submit it."
-        alert.addButton(withTitle: "Report…")
-        alert.addButton(withTitle: "Not Now")
-        NSApplication.shared.activate()
-        return alert.runModal() == .alertFirstButtonReturn
+        GlassDialog.ask(
+            title: "VolumeControl quit unexpectedly",
+            message: "Report it on GitHub to help get it fixed. A new issue opens in your browser with the crash details filled in, and nothing is sent until you submit it.",
+            primaryTitle: "Report…", secondaryTitle: "Not Now"
+        )
     }
 
     private func showError() {
-        let alert = NSAlert()
-        alert.messageText = "Couldn't open the report"
-        alert.informativeText = "Please report the problem at github.com/\(Self.repository)/issues."
-        NSApplication.shared.activate()
-        alert.runModal()
+        GlassDialog.showInfo(
+            title: "Couldn't open the report",
+            message: "Please report the problem at github.com/\(Self.repository)/issues."
+        )
     }
 
     // MARK: - Reading the system

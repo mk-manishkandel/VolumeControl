@@ -135,17 +135,19 @@ private struct SpeakerIcon: View {
     }
 }
 
-/// A continuous bar that glides to the new level.
+/// A continuous bar that glides to the new level: a plain track and a solid
+/// accent fill. No gradient, no glow shadow — the glass capsule around it
+/// is the only Liquid Glass surface here.
 private struct LevelBar: View {
     let fraction: Double
 
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(0.15))
+                Capsule().fill(Color.primary.opacity(0.2))
                 Capsule()
-                    .fill(Color.primary)
-                    .frame(width: geometry.size.width * fraction)
+                    .fill(Color.accentColor)
+                    .frame(width: max(geometry.size.width * fraction, fraction > 0 ? 6 : 0))
             }
         }
         .frame(height: 6)

@@ -2,6 +2,10 @@ import SwiftUI
 import VolumeControlCore
 
 /// The panel shown when the menu bar icon is clicked: the output, its volume, settings and footer.
+///
+/// The MenuBarExtra `.window` style already is the system Liquid Glass panel.
+/// The sections inside it are frosted cards — a plain fill, not more glass,
+/// and no flat dividers — per Apple's rule: never glass on glass.
 struct MenuContent: View {
     let monitor: OutputDeviceMonitor
     let volume: SoftwareVolumeController
@@ -23,35 +27,35 @@ struct MenuContent: View {
             if needsSoftwareVolume, keys.needsAccessibility, volume.isEnabled {
                 AccessibilityNotice()
             }
-            Divider()
-            MenuSection(title: "Settings") {
+            // Settings as one frosted card, rows separated by a hairline inside it.
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Settings")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.bottom, 10)
                 if needsSoftwareVolume {
                     SoftwareVolumeRow(volume: volume)
+                    Rectangle()
+                        .fill(.primary.opacity(0.12))
+                        .frame(height: 0.5)
+                        .padding(.vertical, 10)
                 }
                 LoginItemRow(loginItem: loginItem)
             }
-            Divider()
+            .padding(12)
+            .frostedCard(cornerRadius: 16)
             ReportProblemButton(reporter: reporter)
-            Divider()
+                .padding(12)
+                .frostedCard(cornerRadius: 16)
             MenuFooter()
         }
-        .padding(14)
-        .frame(width: 300, alignment: .leading)
-    }
-}
-
-/// A group of rows under a small grey heading, as in Control Center.
-struct MenuSection<Content: View>: View {
-    let title: String
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-            content
-        }
+        .padding(16)
+        .frame(width: 304, alignment: .leading)
+        // No glass here. The MenuBarExtra `.window` style already is a system
+        // Liquid Glass panel — Apple draws the background, radius, edge and
+        // shadow. Drawing a second glass surface on top of it (glass on
+        // glass) is against the Human Interface Guidelines and is what made
+        // the corners and borders wrong.
     }
 }
 
@@ -105,6 +109,8 @@ private struct ReportProblemButton: View {
                     Text("Opens a GitHub issue with your setup filled in.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
                 Image(systemName: "arrow.up.forward")
@@ -125,9 +131,7 @@ private struct MenuFooter: View {
     var body: some View {
         HStack(spacing: 8) {
             Button("About") {
-                // A menu bar app isn't frontmost, so bring it forward or the window opens behind.
-                NSApplication.shared.activate()
-                NSApplication.shared.orderFrontStandardAboutPanel(nil)
+                AboutWindow.show()
             }
             .glassButton()
             Button("Quit") {

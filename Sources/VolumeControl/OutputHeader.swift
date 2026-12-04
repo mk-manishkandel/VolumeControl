@@ -11,8 +11,8 @@ struct OutputHeader: View {
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
-                .background(tint.gradient, in: Circle())
+                .frame(width: 34, height: 34)
+                .glassTintedCircle(tint: tint)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                     .font(.headline)
