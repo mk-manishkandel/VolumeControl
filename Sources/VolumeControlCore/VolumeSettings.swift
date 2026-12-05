@@ -18,6 +18,16 @@ public struct VolumePreferences: Codable, Equatable, Sendable {
         self.scrollToChangeVolume = scrollToChangeVolume
     }
 
+    /// Decoding goes through `init`, so a saved step size that isn't offered
+    /// (for example from a hand-edited settings file) falls back to the default.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            stepCount: try container.decode(Int.self, forKey: .stepCount),
+            scrollToChangeVolume: try container.decode(Bool.self, forKey: .scrollToChangeVolume)
+        )
+    }
+
     /// The offered key-press step sizes, as step counts from 0 to 100%.
     public static let stepCountOptions = [100, 50, 20, 16, 10]
 

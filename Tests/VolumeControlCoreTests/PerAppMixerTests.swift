@@ -28,6 +28,36 @@ struct AppProcessGrouperTests {
         #expect(AppProcessGrouper.processIDs(for: "com.apple.Music", in: processes) == [104])
     }
 
+    @Test("gives each process to only one app, the most specific match")
+    func assignsEachProcessOnce() {
+        let nested: [DiscoveredProcess] = [
+            DiscoveredProcess(pid: 1, bundleIdentifier: "com.foo"),
+            DiscoveredProcess(pid: 2, bundleIdentifier: "com.foo.helper"),
+            DiscoveredProcess(pid: 3, bundleIdentifier: "com.foo.bar"),
+            DiscoveredProcess(pid: 4, bundleIdentifier: "com.foo.bar.helper"),
+        ]
+
+        let groups = AppProcessGrouper.assign(["com.foo", "com.foo.bar"], in: nested)
+
+        #expect(groups["com.foo"] == [1, 2])
+        #expect(groups["com.foo.bar"] == [3, 4])
+    }
+
+    @Test("a direct match beats Safari's WebKit rule")
+    func directMatchBeatsHelperRule() {
+        let withWebKitApp = processes + [DiscoveredProcess(pid: 106, bundleIdentifier: "com.apple.WebKit.WebContent.custom")]
+
+        let groups = AppProcessGrouper.assign(["com.apple.Safari", "com.apple.WebKit.WebContent"], in: withWebKitApp)
+
+        #expect(groups["com.apple.WebKit.WebContent"] == [103, 106])
+        #expect(groups["com.apple.Safari"] == [102])
+    }
+
+    @Test("leaves out apps with no running processes")
+    func omitsAppsNotRunning() {
+        #expect(AppProcessGrouper.assign(["com.example.NotRunning"], in: processes).isEmpty)
+    }
+
     @Test("ignores processes with no bundle ID")
     func ignoresUnknownProcesses() {
         #expect(AppProcessGrouper.processIDs(for: "com.apple.Music", in: processes).contains(105) == false)
@@ -147,6 +177,96 @@ struct PerAppMixerTests {
         #expect(engine.gains["com.apple.Music"] == 0.125)
     }
 
+    @Test("an app's gain is scaled by the master volume, so it never plays louder than the master")
+    func appGainFollowsMaster() {
+        let engine = FakePerAppEngine()
+        let mixer = makeMixer(engine: engine)
+        mixer.addApp(bundleID: "com.apple.Music", displayName: "Music")
+        mixer.refreshRunningProcesses([music])
+        mixer.updateOutput(uid: "tv-uid")
+
+        mixer.setMasterGain(0.5)
+
+        #expect(engine.gains["com.apple.Music"] == 0.5)
+        mixer.setLevel(0.5, forBundleID: "com.apple.Music")
+        #expect(engine.gains["com.apple.Music"] == 0.0625)
+    }
+
+    @Test("master mute silences every mixed app")
+    func masterMuteSilencesApps() {
+        let engine = FakePerAppEngine()
+        let mixer = makeMixer(engine: engine)
+        mixer.addApp(bundleID: "com.apple.Music", displayName: "Music")
+        mixer.addApp(bundleID: "com.google.Chrome", displayName: "Chrome")
+        mixer.refreshRunningProcesses([music, chrome])
+        mixer.updateOutput(uid: "tv-uid")
+
+        mixer.setMasterGain(0)
+
+        #expect(engine.gains["com.apple.Music"] == 0)
+        #expect(engine.gains["com.google.Chrome"] == 0)
+    }
+
+    @Test("taps started after a master change use the current master volume")
+    func newTapsUseMaster() {
+        let engine = FakePerAppEngine()
+        let mixer = makeMixer(engine: engine)
+        mixer.setMasterGain(0.25)
+        mixer.addApp(bundleID: "com.apple.Music", displayName: "Music")
+        mixer.refreshRunningProcesses([music])
+
+        mixer.updateOutput(uid: "tv-uid")
+
+        #expect(engine.taps.first?.gain == 0.25)
+    }
+
+    @Test("never taps the same process for two apps")
+    func noProcessInTwoTaps() {
+        let engine = FakePerAppEngine()
+        let mixer = makeMixer(engine: engine)
+        mixer.addApp(bundleID: "com.foo", displayName: "Foo")
+        mixer.addApp(bundleID: "com.foo.bar", displayName: "Bar")
+        mixer.refreshRunningProcesses([
+            DiscoveredProcess(pid: 1, bundleIdentifier: "com.foo"),
+            DiscoveredProcess(pid: 3, bundleIdentifier: "com.foo.bar"),
+        ])
+
+        mixer.updateOutput(uid: "tv-uid")
+
+        let all = engine.taps.flatMap(\.processObjectIDs)
+        #expect(all.count == Set(all).count)
+        #expect(mixer.tappedProcessIDs.count == 2)
+    }
+
+    @Test("sends the new output to the engine when the output changes")
+    func passesNewOutput() {
+        let engine = FakePerAppEngine()
+        let mixer = makeMixer(engine: engine)
+        mixer.addApp(bundleID: "com.apple.Music", displayName: "Music")
+        mixer.refreshRunningProcesses([music])
+        mixer.updateOutput(uid: "tv-uid")
+
+        mixer.updateOutput(uid: "monitor-uid")
+
+        #expect(engine.outputUID == "monitor-uid")
+        #expect(engine.taps.count == 1)
+    }
+
+    @Test("restart rebuilds every tap from scratch, for after the Mac wakes")
+    func restartRebuilds() {
+        let engine = FakePerAppEngine()
+        let mixer = makeMixer(engine: engine)
+        mixer.addApp(bundleID: "com.apple.Music", displayName: "Music")
+        mixer.refreshRunningProcesses([music])
+        mixer.updateOutput(uid: "tv-uid")
+        let stopsBefore = engine.stopCount
+
+        mixer.restart()
+
+        #expect(engine.stopCount == stopsBefore + 1)
+        #expect(engine.taps.map(\.bundleID) == ["com.apple.Music"])
+    }
+
     @Test("turning an app off removes its tap")
     func disableRemovesTap() {
         let engine = FakePerAppEngine()
@@ -199,8 +319,11 @@ struct PerAppMixerTests {
 final class FakePerAppEngine: PerAppVolumeEngine {
     private(set) var taps: [PerAppTapRequest] = []
     private(set) var gains: [String: Float] = [:]
+    private(set) var outputUID: String?
+    private(set) var stopCount = 0
 
     func rebuild(taps: [PerAppTapRequest], outputUID: String) throws(AudioDeviceError) {
+        self.outputUID = outputUID
         self.taps = taps
         for tap in taps { gains[tap.bundleID] = tap.gain }
     }
@@ -210,6 +333,7 @@ final class FakePerAppEngine: PerAppVolumeEngine {
     }
 
     func stop() {
+        stopCount += 1
         taps = []
     }
 }

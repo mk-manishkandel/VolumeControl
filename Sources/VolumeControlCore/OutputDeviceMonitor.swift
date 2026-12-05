@@ -1,4 +1,5 @@
 import Observation
+import os
 
 /// Keeps track of the current sound output and the volume method for it.
 @MainActor
@@ -17,6 +18,8 @@ public final class OutputDeviceMonitor {
 
     /// Every output device currently available, updated on each refresh.
     /// Empty until the first refresh, or when the list can't be read.
+    private static let logger = Logger(subsystem: "io.github.mk-manishkandel.VolumeControl", category: "output")
+
     public private(set) var availableDevices: [OutputDevice] = []
 
     /// Called after every new state, for example to start or stop software volume.
@@ -45,7 +48,13 @@ public final class OutputDeviceMonitor {
     }
 
     public func refresh() {
-        availableDevices = (try? reader.allOutputDevices()) ?? []
+        do throws(AudioDeviceError) {
+            availableDevices = try reader.allOutputDevices()
+        } catch {
+            // Auto-switching then sees no devices and does nothing, which is safe.
+            Self.logger.error("Couldn't list sound outputs: \(error.localizedDescription, privacy: .public)")
+            availableDevices = []
+        }
         state = Self.readState(using: reader)
     }
 

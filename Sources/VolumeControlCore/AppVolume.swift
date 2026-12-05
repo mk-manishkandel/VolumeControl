@@ -23,6 +23,18 @@ public struct AppVolume: Codable, Equatable, Sendable {
         self.isMuted = isMuted
         self.isEnabled = isEnabled
     }
+
+    /// Decoding goes through `init`, so a saved level is always kept between 0 and 1.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            bundleID: try container.decode(String.self, forKey: .bundleID),
+            displayName: try container.decode(String.self, forKey: .displayName),
+            level: try container.decode(Double.self, forKey: .level),
+            isMuted: try container.decode(Bool.self, forKey: .isMuted),
+            isEnabled: try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? true
+        )
+    }
 }
 
 /// Remembers per-app volumes, and which apps are never tapped.

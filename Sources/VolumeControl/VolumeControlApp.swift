@@ -47,6 +47,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     private(set) lazy var reporter = ProblemReporter(monitor: monitor, volume: volume, keys: keys)
     private var wakeObserver: NSObjectProtocol?
+    private var appLaunchObservers: [NSObjectProtocol] = []
+    private var mixerRefreshTimer: Timer?
+
+    /// How often to look again for mixed apps' processes. Apps start their
+    /// audio helper processes when they first play sound, which sends no
+    /// app-launch notification, so a light periodic look catches them.
+    private static let mixerRefreshInterval: TimeInterval = 5
 
     /// Core Audio needs a moment after wake before devices are ready again.
     private static let wakeSettleDelay: Duration = .seconds(1)
@@ -62,6 +69,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             self.volume.setExcludedProcesses(objectIDs)
         }
+        // Mixed apps are left out of the master tap, so they follow the master
+        // volume, mute and cap through the mixer instead.
+        volume.onOutputGainChange = { [mixer] gain in mixer.setMasterGain(gain) }
         monitor.onStateChange = { [volume, mixer, priority, monitor, iconVisibility] state in
             volume.update(for: state)
             iconVisibility.outputChanged(to: state)
@@ -89,6 +99,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onIconScroll: { [weak self] delta in self?.handleIconScroll(delta) }
         )
         monitor.start()
+        startRefreshingMixer()
         keys.start()
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
@@ -119,6 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
         }
         popoverController?.stop()
+        stopRefreshingMixer()
         keys.stop()
         mixer.shutdown()
         volume.shutdown()
@@ -133,7 +145,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             monitor.refresh()
             volume.restartEngine()
+            mixer.restart()
         }
+    }
+
+    /// Finds the mixed apps' processes now, when any app opens or quits, and
+    /// every few seconds, so per-app volumes apply without opening the menu.
+    private func startRefreshingMixer() {
+        refreshMixerProcesses()
+        let center = NSWorkspace.shared.notificationCenter
+        appLaunchObservers = [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification]
+            .map { name in
+                center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.refreshMixerProcesses() }
+                }
+            }
+        mixerRefreshTimer = Timer.scheduledTimer(withTimeInterval: Self.mixerRefreshInterval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshMixerProcesses() }
+        }
+    }
+
+    private func stopRefreshingMixer() {
+        appLaunchObservers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
+        appLaunchObservers = []
+        mixerRefreshTimer?.invalidate()
+        mixerRefreshTimer = nil
+    }
+
+    /// Nothing to do while no app is in the mixer. Otherwise the mixer only
+    /// rebuilds taps whose processes or output actually changed.
+    private func refreshMixerProcesses() {
+        guard mixer.isActive else { return }
+        mixer.refreshRunningProcesses(RunningAppDiscovery.processes(for: mixer.apps.map(\.bundleID)))
     }
 
     /// Returns true when the key was handled here, so macOS doesn't also act on it.

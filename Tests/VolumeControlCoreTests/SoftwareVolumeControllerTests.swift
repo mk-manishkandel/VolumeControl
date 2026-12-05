@@ -18,6 +18,39 @@ struct SoftwareVolumeControllerTests {
         #expect(controller.status == .running("LG TV"))
     }
 
+    @Test("reports the master gain, including mute and cap, for mixed apps to follow")
+    func reportsOutputGain() {
+        let controller = SoftwareVolumeController(engine: FakeVolumeEngine())
+        var reported: [Float] = []
+        controller.onOutputGainChange = { reported.append($0) }
+        controller.update(for: .ready(tv, .software))
+
+        controller.setLevel(0.5)
+        #expect(controller.outputGain == 0.125)
+        controller.press(.mute, fine: false)
+        #expect(controller.outputGain == 0)
+        controller.press(.mute, fine: false)
+        controller.setMaximumLevel(0.4)
+        #expect(controller.outputGain == Float(0.4 * 0.4 * 0.4))
+
+        #expect(reported.last == controller.outputGain)
+        #expect(reported.contains(0))
+    }
+
+    @Test("reports full gain while software volume isn't running")
+    func outputGainWhenNotRunning() {
+        let controller = SoftwareVolumeController(engine: FakeVolumeEngine())
+        var reported: [Float] = []
+        controller.onOutputGainChange = { reported.append($0) }
+        controller.update(for: .ready(tv, .software))
+        controller.setLevel(0.5)
+
+        controller.setEnabled(false)
+
+        #expect(controller.outputGain == 1)
+        #expect(reported.last == 1)
+    }
+
     @Test("stays out of the way for devices macOS controls")
     func idleForSpeakers() {
         let engine = FakeVolumeEngine()

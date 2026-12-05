@@ -34,12 +34,32 @@ public struct DevicePrioritySettings: Codable, Equatable, Sendable {
     public var priorityUIDs: [String]
     /// Every device seen, by UID, so the list can show disconnected devices.
     public var knownDevices: [String: KnownDevice]
+    /// Off until the person turns it on: switching changes the macOS sound
+    /// output, which nobody should get without asking for it.
     public var autoSwitchEnabled: Bool
+    /// Whether `autoSwitchEnabled` was set by the person in the menu. 1.3.0
+    /// turned auto-switching on by default and saved that, so settings without
+    /// this flag load with auto-switching off.
+    public var autoSwitchChosen: Bool
 
-    public init(priorityUIDs: [String] = [], knownDevices: [String: KnownDevice] = [:], autoSwitchEnabled: Bool = true) {
+    public init(priorityUIDs: [String] = [], knownDevices: [String: KnownDevice] = [:],
+                autoSwitchEnabled: Bool = false, autoSwitchChosen: Bool = false) {
         self.priorityUIDs = priorityUIDs
         self.knownDevices = knownDevices
         self.autoSwitchEnabled = autoSwitchEnabled
+        self.autoSwitchChosen = autoSwitchChosen
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let chosen = try container.decodeIfPresent(Bool.self, forKey: .autoSwitchChosen) ?? false
+        let savedEnabled = try container.decodeIfPresent(Bool.self, forKey: .autoSwitchEnabled) ?? false
+        self.init(
+            priorityUIDs: try container.decodeIfPresent([String].self, forKey: .priorityUIDs) ?? [],
+            knownDevices: try container.decodeIfPresent([String: KnownDevice].self, forKey: .knownDevices) ?? [:],
+            autoSwitchEnabled: chosen && savedEnabled,
+            autoSwitchChosen: chosen
+        )
     }
 
     public static let `default` = DevicePrioritySettings()
@@ -108,7 +128,11 @@ public final class UserDefaultsDevicePriorityStore: DevicePriorityStore {
                 for device in junk { settings.knownDevices.removeValue(forKey: device.uid) }
                 settings.priorityUIDs.removeAll { uid in junk.contains { $0.uid == uid } }
                 // Save the cleaned settings so the junk never comes back.
-                try? defaults.set(JSONEncoder().encode(settings), forKey: key)
+                do {
+                    defaults.set(try JSONEncoder().encode(settings), forKey: key)
+                } catch {
+                    logger.error("Couldn't save cleaned device priority: \(error.localizedDescription, privacy: .public)")
+                }
             }
             return settings
         } catch {
@@ -162,7 +186,10 @@ public final class CoreAudioOutputSwitcher: OutputSwitching {
         defer { buffer.deallocate() }
         status = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, buffer)
         guard status == noErr else { throw .coreAudio(status: status, while: "listing the sound outputs") }
-        for index in 0..<count {
+        // A device can disappear between the two calls: Core Audio then fills
+        // fewer entries and lowers `size`, so count only what it filled.
+        let filled = min(count, Int(size) / MemoryLayout<AudioDeviceID>.size)
+        for index in 0..<filled {
             let id = buffer[index]
             guard id != kAudioObjectUnknown else { continue }
             if (try? readUID(of: id)) == uid { return id }
@@ -272,6 +299,7 @@ public final class DevicePriorityController {
     /// Turns auto-switching on or off and saves it.
     public func setAutoSwitch(_ enabled: Bool) {
         settings.autoSwitchEnabled = enabled
+        settings.autoSwitchChosen = true
         store.save(settings)
     }
 

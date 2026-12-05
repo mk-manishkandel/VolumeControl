@@ -44,7 +44,10 @@ public struct CoreAudioDeviceReader: AudioDeviceReading {
         defer { buffer.deallocate() }
         status = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, buffer)
         guard status == noErr else { throw .coreAudio(status: status, while: "listing the sound outputs") }
-        return (0..<count).compactMap { index in
+        // A device can disappear between the two calls: Core Audio then fills
+        // fewer entries and lowers `size`, so count only what it filled.
+        let filled = min(count, Int(size) / MemoryLayout<AudioDeviceID>.size)
+        return (0..<filled).compactMap { index in
             let id = buffer[index]
             guard id != kAudioObjectUnknown else { return nil }
             // Only sound outputs belong here. The device list also contains

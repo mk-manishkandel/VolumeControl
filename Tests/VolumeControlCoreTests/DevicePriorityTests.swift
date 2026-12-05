@@ -11,7 +11,10 @@ struct DevicePriorityTests {
 
     private func makeController() -> (DevicePriorityController, FakeOutputSwitcher) {
         let switcher = FakeOutputSwitcher()
-        return (DevicePriorityController(switcher: switcher), switcher)
+        let controller = DevicePriorityController(switcher: switcher)
+        // Auto-switching is off until the person turns it on.
+        controller.setAutoSwitch(true)
+        return (controller, switcher)
     }
 
     @Test("does not switch on the first note, when the current output is already set")

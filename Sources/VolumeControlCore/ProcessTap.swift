@@ -39,6 +39,41 @@ public enum AppProcessGrouper {
         return ids
     }
 
+    /// Splits the processes between the apps in `bundleIDs`, giving each
+    /// process to one app only, so no process is tapped twice (it would play
+    /// twice). A process goes to the app it matches most specifically: its
+    /// own bundle ID, then the longest bundle-ID prefix (so
+    /// `com.foo.bar.helper` goes to `com.foo.bar`, not `com.foo`), and only
+    /// then a known helper rule such as Safari's WebKit processes. Apps with
+    /// no running processes are left out.
+    ///
+    /// WebKit processes are shared by every app that shows web pages, so
+    /// Safari's group can include another app's web content. Taps are per
+    /// process, so that can't be split further.
+    public static func assign(_ bundleIDs: [String], in processes: [DiscoveredProcess]) -> [String: [pid_t]] {
+        var groups: [String: [pid_t]] = [:]
+        for process in processes {
+            guard let id = process.bundleIdentifier, let owner = bestOwner(of: id, among: bundleIDs) else { continue }
+            groups[owner, default: []].append(process.pid)
+        }
+        return groups
+    }
+
+    /// The app in `bundleIDs` that a process with bundle ID `id` belongs to,
+    /// or nil. Lower scores are more specific.
+    private static func bestOwner(of id: String, among bundleIDs: [String]) -> String? {
+        let scored: [(owner: String, score: Int)] = bundleIDs.compactMap { bundleID in
+            if id == bundleID { return (bundleID, 0) }
+            // A longer prefix is a closer match, so it scores lower.
+            if id.hasPrefix(bundleID + ".") { return (bundleID, 1_000 - bundleID.count) }
+            for prefix in helperBundlePrefixes[bundleID] ?? [] where id == prefix || id.hasPrefix(prefix + ".") {
+                return (bundleID, 10_000)
+            }
+            return nil
+        }
+        return scored.min { $0.score < $1.score }?.owner
+    }
+
     /// The process IDs in `processes` that belong to the app with this bundle
     /// ID: the app process itself, helpers sharing its bundle-ID prefix
     /// (e.g. `com.google.Chrome.helper` belongs to `com.google.Chrome`),

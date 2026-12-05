@@ -33,7 +33,14 @@ public final class PerAppMixer {
     private let store: any AppVolumeStore
     private let translatePID: (pid_t) throws(AudioDeviceError) -> AudioObjectID
     private var outputUID: String?
+    /// The master volume's gain, including its mute and cap. Mixed apps are left
+    /// out of the master tap, so their gain must include it here, or they would
+    /// ignore the master slider, mute and cap.
+    private var masterGain: Float = 1
     private var runningProcesses: [DiscoveredProcess] = []
+    /// The apps whose tap failed last time, so a failure is logged once, not
+    /// on every periodic refresh.
+    private var lastFailures: Set<String> = []
     private static let logger = Logger(subsystem: "io.github.mk-manishkandel.VolumeControl", category: "per-app")
 
     /// `translatePID` turns a process ID into the Core Audio process object
@@ -47,7 +54,9 @@ public final class PerAppMixer {
         self.engine = engine
         self.store = store
         self.translatePID = translatePID
-        self.apps = store.apps()
+        // Each app once: damaged saved data could list one twice.
+        var seen = Set<String>()
+        self.apps = store.apps().filter { seen.insert($0.bundleID).inserted }
     }
 
     /// Whether any app is mixed separately right now.
@@ -109,6 +118,17 @@ public final class PerAppMixer {
         rebuild()
     }
 
+    /// Called whenever the master gain changes (level, mute, cap, or software
+    /// volume starting or stopping). Updates every mixed app's tap at once.
+    public func setMasterGain(_ gain: Float) {
+        let clamped = gain.isNaN ? 0 : min(max(gain, 0), 1)
+        guard clamped != masterGain else { return }
+        masterGain = clamped
+        for app in apps where app.isEnabled {
+            engine.setGain(self.gain(for: app.bundleID), forBundleID: app.bundleID)
+        }
+    }
+
     // MARK: - Output and processes
 
     /// Called when the sound output changes: taps run only while software
@@ -125,6 +145,13 @@ public final class PerAppMixer {
         rebuild()
     }
 
+    /// Tears every tap down and builds them again, for after the Mac wakes,
+    /// when Core Audio may have reset devices and taps.
+    public func restart() {
+        engine.stop()
+        rebuild()
+    }
+
     public func shutdown() {
         engine.stop()
         tappedProcessIDs = []
@@ -133,10 +160,10 @@ public final class PerAppMixer {
     // MARK: - Private
 
     /// The gain sent to the engine for one app: 0 when muted or off, else the
-    /// app's level as a fraction of the master volume.
+    /// app's own gain times the master gain, so it is never above the master.
     private func gain(for bundleID: String) -> Float {
         guard let app = apps.first(where: { $0.bundleID == bundleID }), app.isEnabled, !app.isMuted else { return 0 }
-        return VolumeCurve.gain(for: app.level)
+        return VolumeCurve.gain(for: app.level) * masterGain
     }
 
     private func updateApp(_ bundleID: String, _ change: (AppVolume) -> AppVolume) {
@@ -160,9 +187,11 @@ public final class PerAppMixer {
         var requests: [PerAppTapRequest] = []
         var tapped: [pid_t] = []
         var failures: [String] = []
-        for app in apps where app.isEnabled {
-            let pids = AppProcessGrouper.processIDs(for: app.bundleID, in: runningProcesses)
-            guard !pids.isEmpty else { continue }
+        var failedIDs: Set<String> = []
+        let enabled = apps.filter(\.isEnabled)
+        let groups = AppProcessGrouper.assign(enabled.map(\.bundleID), in: runningProcesses)
+        for app in enabled {
+            guard let pids = groups[app.bundleID], !pids.isEmpty else { continue }
             do throws(AudioDeviceError) {
                 // Explicit loop, not map: a throwing closure passed to map
                 // loses the typed AudioDeviceError and the compiler rejects it.
@@ -174,9 +203,13 @@ public final class PerAppMixer {
                 tapped.append(contentsOf: pids)
             } catch {
                 failures.append(app.displayName)
-                Self.logger.error("Couldn't tap \(app.displayName, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                failedIDs.insert(app.bundleID)
+                if !lastFailures.contains(app.bundleID) {
+                    Self.logger.error("Couldn't tap \(app.displayName, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                }
             }
         }
+        lastFailures = failedIDs
         do throws(AudioDeviceError) {
             try engine.rebuild(taps: requests, outputUID: outputUID)
             status = failures.isEmpty ? nil : "Couldn't control \(failures.joined(separator: ", ")) separately — they play at master volume."

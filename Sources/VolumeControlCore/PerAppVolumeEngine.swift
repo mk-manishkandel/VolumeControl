@@ -47,23 +47,24 @@ public final class CoreAudioPerAppVolumeEngine: PerAppVolumeEngine {
         let ioProcID: AudioDeviceIOProcID
         let gainStore: GainStore
         let processObjectIDs: [AudioObjectID]
+        let outputUID: String
+        /// Each tap has its own queue, so one app's audio callback never
+        /// waits for another app's.
+        let ioQueue: DispatchQueue
     }
 
     private static let logger = Logger(subsystem: "io.github.mk-manishkandel.VolumeControl", category: "per-app")
 
-    private let ioQueue = DispatchQueue(label: "VolumeControl.per-app-audio", qos: .userInteractive)
     private var running: [String: RunningTap] = [:]
 
     public init() {}
 
     public func rebuild(taps: [PerAppTapRequest], outputUID: String) throws(AudioDeviceError) {
-        let wanted = Dictionary(uniqueKeysWithValues: taps.map { ($0.bundleID, $0) })
-        // Stop taps for apps that are gone, or whose processes changed
-        // (an app relaunch gets new process IDs, so its old tap is stale).
-        for bundleID in running.keys where wanted[bundleID] == nil || wanted[bundleID]?.processObjectIDs != running[bundleID]?.processObjectIDs {
+        let current = running.mapValues { PerAppTapPlan.RunningTap(processObjectIDs: $0.processObjectIDs, outputUID: $0.outputUID) }
+        for bundleID in PerAppTapPlan.tapsToStop(running: current, wanted: taps, outputUID: outputUID) {
             stopTap(for: bundleID)
         }
-        for request in taps {
+        for request in PerAppTapPlan.uniqueRequests(taps) {
             if let tap = running[request.bundleID] {
                 tap.gainStore.set(request.gain)
             } else {
@@ -89,8 +90,12 @@ public final class CoreAudioPerAppVolumeEngine: PerAppVolumeEngine {
         do throws(AudioDeviceError) {
             let aggregateID = try Self.createAggregate(outputUID: outputUID, tapUID: tap.uid)
             do throws(AudioDeviceError) {
-                let ioProcID = try startIO(on: aggregateID, gainStore: gainStore)
-                return RunningTap(tapID: tap.id, aggregateID: aggregateID, ioProcID: ioProcID, gainStore: gainStore, processObjectIDs: request.processObjectIDs)
+                let ioQueue = DispatchQueue(label: "VolumeControl.per-app-audio.\(request.bundleID)", qos: .userInteractive)
+                let ioProcID = try Self.startIO(on: aggregateID, queue: ioQueue, gainStore: gainStore)
+                return RunningTap(
+                    tapID: tap.id, aggregateID: aggregateID, ioProcID: ioProcID, gainStore: gainStore,
+                    processObjectIDs: request.processObjectIDs, outputUID: outputUID, ioQueue: ioQueue
+                )
             } catch {
                 Self.destroyAggregate(aggregateID)
                 throw error
@@ -152,10 +157,10 @@ public final class CoreAudioPerAppVolumeEngine: PerAppVolumeEngine {
         check(AudioHardwareDestroyAggregateDevice(id), "removing the per-app audio device")
     }
 
-    private func startIO(on aggregateID: AudioObjectID, gainStore: GainStore) throws(AudioDeviceError) -> AudioDeviceIOProcID {
+    private static func startIO(on aggregateID: AudioObjectID, queue: DispatchQueue, gainStore: GainStore) throws(AudioDeviceError) -> AudioDeviceIOProcID {
         var procID: AudioDeviceIOProcID?
         var status = AudioDeviceCreateIOProcIDWithBlock(
-            &procID, aggregateID, ioQueue, CoreAudioSoftwareVolumeEngine.makeIOBlock(gainStore: gainStore)
+            &procID, aggregateID, queue, CoreAudioSoftwareVolumeEngine.makeIOBlock(gainStore: gainStore)
         )
         guard status == noErr, let procID else {
             throw .engine(status: status, while: "adding the per-app audio callback")

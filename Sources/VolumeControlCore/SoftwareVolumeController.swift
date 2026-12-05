@@ -43,6 +43,18 @@ public final class SoftwareVolumeController {
     private var engineDevice: OutputDevice?
 
     private let store: any VolumeStore
+
+    /// Called with `outputGain` whenever it may have changed. Per-app taps are
+    /// left out of the master tap, so the mixer applies this gain itself.
+    public var onOutputGainChange: ((Float) -> Void)?
+
+    /// The master gain mixed apps must follow: the level on the volume curve,
+    /// 0 when muted, and 1 while software volume isn't running (sound then
+    /// goes to the device unchanged).
+    public var outputGain: Float {
+        guard case .running = status else { return 1 }
+        return isMuted ? 0 : VolumeCurve.gain(for: level)
+    }
     private let preferencesStore: any VolumePreferencesStore
 
     public init(
@@ -141,6 +153,7 @@ public final class SoftwareVolumeController {
 
     private func sendGain() {
         engine.setGain(isMuted ? 0 : VolumeCurve.gain(for: level))
+        onOutputGainChange?(outputGain)
     }
 
     /// Remembers the level, mute and maximum cap for the device software volume is running on.
@@ -177,6 +190,7 @@ public final class SoftwareVolumeController {
     }
 
     private func apply() {
+        defer { onOutputGainChange?(outputGain) }
         guard case let .ready(device, .software) = outputState else {
             stopEngine()
             status = .notNeeded

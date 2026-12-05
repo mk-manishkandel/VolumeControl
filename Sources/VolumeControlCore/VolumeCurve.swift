@@ -25,14 +25,19 @@ public enum VolumeCurve {
     /// The same, with a configured number of steps from 0 to 100%. A fine press
     /// (Shift+Option) moves a quarter of the configured step, as in macOS.
     public static func step(from level: Double, key: VolumeKey, fine: Bool, stepCount: Int) -> Double {
-        let steps = Double(fine ? max(stepCount, 1) * 4 : max(stepCount, 1))
+        // Bounded, so a strange step count can't overflow when multiplied.
+        let count = min(max(stepCount, 1), maxStepCount)
+        let steps = Double(fine ? count * 4 : count)
         let position = clamp(level) * steps
         switch key {
         case .up: return clamp((floor(position + stepTolerance) + 1) / steps)
         case .down: return clamp((ceil(position - stepTolerance) - 1) / steps)
         case .mute: return clamp(level)
         }
-    } 
+    }
+
+    /// The most steps from 0 to 100% that `step` accepts.
+    static let maxStepCount = 1_000
 
     /// Cubic curve: each step on the slider sounds like an even change.
     /// The result is never above 1, so sound is never made louder than the original.
