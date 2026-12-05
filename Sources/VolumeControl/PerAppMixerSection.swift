@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import VolumeControlCore
 
@@ -53,8 +54,9 @@ struct PerAppMixerSection: View {
             .buttonStyle(.plain)
             .help(isExpanded ? "Hide per-app volume" : "Show per-app volume")
             if isExpanded {
-            HStack(spacing: 4) {
+            HStack(spacing: 6) {
                 AddAppMenu(mixer: mixer)
+                Spacer()
                 Button {
                     showsInfo.toggle()
                 } label: {
@@ -67,7 +69,6 @@ struct PerAppMixerSection: View {
                 .popover(isPresented: $showsInfo, arrowEdge: .bottom) {
                     PerAppMixerInfo()
                 }
-                Spacer()
             }
             if mixer.apps.isEmpty && playingApps.playing.isEmpty {
                 Text("No apps yet — play something, or add an app to control it separately from the master volume.")
@@ -155,20 +156,23 @@ private struct PlayingAppRow: View {
     @State private var level: Double = 1
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                Button {
+        VStack(alignment: .leading, spacing: 6) {
+            AppRowHeader(bundleID: app.bundleID, name: app.displayName) {
+                Label("Playing", systemImage: "waveform")
+                    .labelStyle(.titleAndIcon)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .help("Playing at master volume. Move the slider to give it its own volume.")
+            }
+            VolumeRow(
+                level: level,
+                isMuted: false,
+                name: app.displayName,
+                onMute: {
                     mixer.addRunningApp(app, isMuted: true)
                     monitor.refresh(mixer: mixer)
-                } label: {
-                    Image(systemName: "speaker.fill")
-                        .foregroundStyle(.secondary)
-                        .frame(width: 18)
-                }
-                .glassIconButton()
-                .help("Mute \(app.displayName)")
-                .accessibilityLabel("Mute \(app.displayName)")
-                Slider(value: $level, in: 0...1) { isEditing in
+                },
+                slider: Slider(value: $level, in: 0...1) { isEditing in
                     if isEditing {
                         monitor.hold(app.bundleID)
                         return
@@ -180,90 +184,141 @@ private struct PlayingAppRow: View {
                     mixer.addRunningApp(app, level: level)
                     monitor.refresh(mixer: mixer)
                 }
-                .accessibilityLabel("\(app.displayName) volume")
-                .help("Set \(app.displayName)'s own volume. It joins your mixer when you let go.")
-                Text("\(Int((level * 100).rounded()))%")
-                    .font(.callout)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .frame(width: 44, alignment: .trailing)
-            }
-            Text(app.displayName)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            )
         }
     }
 }
 
-/// One app's row: mute, slider, level, an on/off switch and remove.
+/// One app in the mixer: its icon and name on top, with the on/off switch
+/// and a menu for removing it; mute, slider and level below.
 private struct AppVolumeRow: View {
     let mixer: PerAppMixer
     let app: AppVolume
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                Button {
-                    mixer.setMuted(!app.isMuted, forBundleID: app.bundleID)
-                } label: {
-                    Image(systemName: app.isMuted ? "speaker.slash.fill" : "speaker.fill")
-                        .foregroundStyle(app.isMuted ? .red : .secondary)
-                        .frame(width: 18)
-                }
-                .glassIconButton()
-                .help(app.isMuted ? "Unmute \(app.displayName)" : "Mute \(app.displayName)")
-                .accessibilityLabel(app.isMuted ? "Unmute \(app.displayName)" : "Mute \(app.displayName)")
-                Slider(value: Binding(
-                    get: { app.level },
-                    set: { mixer.setLevel($0, forBundleID: app.bundleID) }
-                ), in: 0...1)
-                .accessibilityLabel("\(app.displayName) volume")
-                .disabled(!app.isEnabled)
-                Text(app.isMuted ? "Muted" : "\(Int((app.level * 100).rounded()))%")
-                    .font(.callout)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .frame(width: 44, alignment: .trailing)
-            }
-            HStack(spacing: 8) {
-                Text(app.displayName)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Spacer()
-                Toggle("Control separately", isOn: Binding(
+        VStack(alignment: .leading, spacing: 6) {
+            AppRowHeader(bundleID: app.bundleID, name: app.displayName) {
+                Toggle("Control \(app.displayName) separately", isOn: Binding(
                     get: { app.isEnabled },
                     set: { mixer.setEnabled($0, forBundleID: app.bundleID) }
                 ))
                 .toggleStyle(.switch)
-                .controlSize(.small)
+                .controlSize(.mini)
                 .labelsHidden()
-                Button {
-                    mixer.removeApp(bundleID: app.bundleID)
+                .help(app.isEnabled
+                    ? "On: \(app.displayName) has its own volume. Turn off to play it at master volume, keeping its setting."
+                    : "Off: \(app.displayName) plays at master volume. Turn on to use its own volume again.")
+                Menu {
+                    Button("Remove from Mixer") {
+                        mixer.removeApp(bundleID: app.bundleID)
+                    }
+                    Button("Never Control Separately") {
+                        mixer.excludeApp(bundleID: app.bundleID)
+                    }
+                    .help("For calling and music-making apps, which can break under per-app volume.")
                 } label: {
-                    Image(systemName: "xmark")
+                    Image(systemName: "ellipsis")
                         .smallIconGlyph()
                 }
+                .menuStyle(.button)
+                .menuIndicator(.hidden)
+                .buttonStyle(.plain)
                 .glassIconButton()
-                .help("Remove \(app.displayName) from the mixer")
-                .accessibilityLabel("Remove \(app.displayName) from the mixer")
-                Button("Don't control") {
-                    mixer.excludeApp(bundleID: app.bundleID)
-                }
-                .controlSize(.small)
-                .help("Never control \(app.displayName) separately. Use this for calling and music-making apps, which can break under per-app volume.")
+                .fixedSize()
+                .help("More for \(app.displayName)")
+                .accessibilityLabel("More for \(app.displayName)")
             }
+            .opacity(app.isEnabled ? 1 : 0.6)
+            VolumeRow(
+                level: app.level,
+                isMuted: app.isMuted,
+                name: app.displayName,
+                onMute: { mixer.setMuted(!app.isMuted, forBundleID: app.bundleID) },
+                slider: Slider(value: Binding(
+                    get: { app.level },
+                    set: { mixer.setLevel($0, forBundleID: app.bundleID) }
+                ), in: 0...1)
+            )
+            .disabled(!app.isEnabled)
         }
     }
 }
 
-/// A menu of the apps currently running that aren't already in the mixer.
+/// An app's icon and name, with controls on the right.
+private struct AppRowHeader<Trailing: View>: View {
+    let bundleID: String
+    let name: String
+    @ViewBuilder let trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 6) {
+            AppIcon(bundleID: bundleID)
+            Text(name)
+                .font(.callout.weight(.medium))
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Spacer(minLength: 4)
+            trailing
+        }
+    }
+}
+
+/// Mute, slider and level: the same layout as the master volume card.
+private struct VolumeRow<SliderView: View>: View {
+    let level: Double
+    let isMuted: Bool
+    let name: String
+    let onMute: () -> Void
+    let slider: SliderView
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(action: onMute) {
+                Image(systemName: isMuted ? "speaker.slash.fill" : "speaker.fill")
+                    .foregroundStyle(isMuted ? .red : .secondary)
+                    .frame(width: 18)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .glassIconButton()
+            .help(isMuted ? "Unmute \(name)" : "Mute \(name)")
+            .accessibilityLabel(isMuted ? "Unmute \(name)" : "Mute \(name)")
+            slider
+                .accessibilityLabel("\(name) volume")
+            Text(isMuted ? "Muted" : "\(Int((level * 100).rounded()))%")
+                .font(.callout)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .frame(width: 44, alignment: .trailing)
+        }
+    }
+}
+
+/// The app's own icon, small, from where macOS has it installed.
+private struct AppIcon: View {
+    let bundleID: String
+    private static let size: CGFloat = 16
+
+    var body: some View {
+        Group {
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                    .resizable()
+            } else {
+                Image(systemName: "app")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: Self.size, height: Self.size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A compact menu of the apps running now that aren't already in the mixer.
 private struct AddAppMenu: View {
     let mixer: PerAppMixer
 
     var body: some View {
-        Menu("Add app…") {
+        Menu {
             let candidates = RunningAppDiscovery.runningApps().filter { app in
                 !mixer.apps.contains { $0.bundleID == app.bundleID }
                     && !mixer.excludedBundleIDs.contains(app.bundleID)
@@ -277,9 +332,14 @@ private struct AddAppMenu: View {
                     }
                 }
             }
+        } label: {
+            Label("Add App", systemImage: "plus")
+                .font(.callout)
         }
+        .menuStyle(.button)
         .controlSize(.small)
-        .help("Add an app running now to control its volume separately.")
+        .fixedSize()
+        .help("Add any app running now to control its volume separately, even if it isn't playing yet.")
     }
 }
 
