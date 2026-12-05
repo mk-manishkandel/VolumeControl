@@ -4,6 +4,8 @@ All notable changes to VolumeControl. Versions follow [Semantic Versioning](http
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-05
+
 ### Fixed
 
 - **Scrolling up turns the volume up with natural scrolling on** (the macOS default). Over the menu bar icon and the sliders, moving two fingers or the mouse wheel up now always makes it louder; before, natural scrolling flipped it.
@@ -192,6 +194,7 @@ First release. Volume control for TVs and displays that macOS can't turn up or d
 - Built for Apple silicon Macs.
 - If a TV changes its sample rate while connected, switch the output away and back, or toggle Software volume, to rebuild the audio path.
 
+[1.4.1]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.4.1
 [1.4.0]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.4.0
 [1.3.2]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.3.2
 [1.3.1]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.3.1
