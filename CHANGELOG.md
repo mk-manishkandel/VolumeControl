@@ -2,6 +2,17 @@
 
 All notable changes to VolumeControl. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.3.2] - 2026-12-05
+
+### Fixed
+
+- The info (ⓘ) buttons are now the same size as the other small icon buttons in the menu (move up, move down, remove).
+- VoiceOver reads a name for every icon-only button (info, mute, move and remove), not just a hover tip.
+
+### Added
+
+- Continuous integration: every push and pull request runs the tests and builds the release app on GitHub Actions.
+
 ## [1.3.1] - 2026-12-05
 
 ### Fixed
