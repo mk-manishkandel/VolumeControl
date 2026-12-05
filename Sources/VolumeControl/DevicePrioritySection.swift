@@ -130,31 +130,27 @@ private struct DevicePriorityRow: View {
                 onMoveUp()
             } label: {
                 Image(systemName: "chevron.up")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 10, height: 10)
+                    .smallIconGlyph()
             }
             .glassIconButton()
             .disabled(isFirst)
             .help("Move \(device.name) up the priority list")
+            .accessibilityLabel("Move \(device.name) up the priority list")
             Button {
                 onMoveDown()
             } label: {
                 Image(systemName: "chevron.down")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 10, height: 10)
+                    .smallIconGlyph()
             }
             .glassIconButton()
             .disabled(isLast)
             .help("Move \(device.name) down the priority list")
+            .accessibilityLabel("Move \(device.name) down the priority list")
             Button {
                 onRemove()
             } label: {
                 Image(systemName: "trash")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 10, height: 10)
+                    .smallIconGlyph()
             }
             .glassIconButton()
             // A connected device is a real output: removing it would
@@ -162,6 +158,7 @@ private struct DevicePriorityRow: View {
             // the device is disconnected.
             .disabled(isAvailable)
             .help("Remove \(device.name) from the list")
+            .accessibilityLabel("Remove \(device.name) from the list")
         }
         .opacity(isAvailable ? 1 : 0.6)
     }

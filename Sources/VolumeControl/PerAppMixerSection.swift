@@ -53,10 +53,11 @@ struct PerAppMixerSection: View {
                     showsInfo.toggle()
                 } label: {
                     Image(systemName: "info.circle")
-                        .foregroundStyle(.secondary)
+                        .smallIconGlyph()
                 }
                 .glassIconButton()
                 .help("What is per-app volume?")
+                .accessibilityLabel("About per-app volume")
                 .popover(isPresented: $showsInfo, arrowEdge: .bottom) {
                     PerAppMixerInfo()
                 }
@@ -132,6 +133,7 @@ private struct AppVolumeRow: View {
                 }
                 .glassIconButton()
                 .help(app.isMuted ? "Unmute \(app.displayName)" : "Mute \(app.displayName)")
+                .accessibilityLabel(app.isMuted ? "Unmute \(app.displayName)" : "Mute \(app.displayName)")
                 Slider(value: Binding(
                     get: { app.level },
                     set: { mixer.setLevel($0, forBundleID: app.bundleID) }
@@ -161,11 +163,11 @@ private struct AppVolumeRow: View {
                     mixer.removeApp(bundleID: app.bundleID)
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .smallIconGlyph()
                 }
                 .glassIconButton()
                 .help("Remove \(app.displayName) from the mixer")
+                .accessibilityLabel("Remove \(app.displayName) from the mixer")
                 Button("Don't control") {
                     mixer.excludeApp(bundleID: app.bundleID)
                 }

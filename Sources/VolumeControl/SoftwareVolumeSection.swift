@@ -17,6 +17,7 @@ struct VolumeCard: View {
             }
             .glassIconButton()
             .help(volume.isMuted ? "Unmute" : "Mute")
+            .accessibilityLabel(volume.isMuted ? "Unmute" : "Mute")
             // The system Slider, not a custom-drawn one. Built with the
             // macOS 26 SDK it picks up Liquid Glass automatically — the thumb
             // becomes glass while it is dragged, per Apple's docs — with the
@@ -53,10 +54,11 @@ struct SoftwareVolumeRow: View {
                     showsInfo.toggle()
                 } label: {
                     Image(systemName: "info.circle")
-                        .foregroundStyle(.secondary)
+                        .smallIconGlyph()
                 }
                 .glassIconButton()
                 .help("What is software volume?")
+                .accessibilityLabel("About software volume")
                 .popover(isPresented: $showsInfo, arrowEdge: .bottom) {
                     SoftwareVolumeInfo()
                 }

@@ -20,6 +20,9 @@ import SwiftUI
 /// So `glassPanel` is only for the app's own custom transparent panels
 /// (About, dialogs, the volume display capsule). The menu panel and the info
 /// popover are system panels and use no glass at all in this file.
+/// Side of the glyph box in a small secondary icon button.
+private let smallIconGlyphSize: CGFloat = 12
+
 extension View {
     /// One Liquid Glass surface for a custom panel, as in Apple's docs:
     /// `.glassEffect(.regular, in: .rect(cornerRadius: 16))`. No manual
@@ -78,6 +81,14 @@ extension View {
                 .padding(5)
                 .background(.regularMaterial, in: Circle())
         }
+    }
+
+    /// The glyph of a small secondary icon button (info, move, remove), so
+    /// every one of them is the same size inside `glassIconButton`.
+    func smallIconGlyph() -> some View {
+        font(.caption)
+            .foregroundStyle(.secondary)
+            .frame(width: smallIconGlyphSize, height: smallIconGlyphSize)
     }
 
     /// A glass text button.
