@@ -148,6 +148,17 @@ struct MaximumCapTests {
         #expect(controller.level == 1)
     }
 
+    @Test("scrolling over the slider works even with scroll-over-icon off")
+    func sliderScrollIgnoresIconSetting() {
+        let controller = SoftwareVolumeController(engine: FakeVolumeEngine())
+        controller.update(for: .ready(tv, .software))
+        controller.setScrollToChangeVolume(false)
+        controller.setLevel(0.5)
+
+        #expect(controller.scrollSlider(by: -10))
+        #expect(controller.level == 0.4375)
+    }
+
     @Test("the configured step size is used by the keys")
     func configuredStepUsed() {
         let controller = SoftwareVolumeController(engine: FakeVolumeEngine())

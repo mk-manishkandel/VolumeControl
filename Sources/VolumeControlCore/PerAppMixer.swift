@@ -108,6 +108,16 @@ public final class PerAppMixer {
         engine.setGain(gain(for: bundleID), forBundleID: bundleID)
     }
 
+    /// Moves an app's level by whole steps (positive is up), as scrolling
+    /// over its slider does, snapping to the step grid. Unmutes, like
+    /// moving the slider.
+    public func nudgeLevel(steps: Int, stepCount: Int, forBundleID bundleID: String) {
+        guard steps != 0, stepCount > 0, let app = apps.first(where: { $0.bundleID == bundleID }) else { return }
+        let grid = Double(stepCount)
+        let level = ((app.level * grid).rounded() + Double(steps)) / grid
+        setLevel(min(max(level, 0), 1), forBundleID: bundleID)
+    }
+
     public func setMuted(_ muted: Bool, forBundleID bundleID: String) {
         updateApp(bundleID) { AppVolume(bundleID: $0.bundleID, displayName: $0.displayName, level: $0.level, isMuted: muted, isEnabled: $0.isEnabled) }
         engine.setGain(gain(for: bundleID), forBundleID: bundleID)

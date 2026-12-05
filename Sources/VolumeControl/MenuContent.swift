@@ -101,7 +101,7 @@ struct MenuContent: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if needsSoftwareVolume, case .running = volume.status {
-                        PerAppMixerSection(mixer: mixer, panelState: panelState)
+                        PerAppMixerSection(mixer: mixer, panelState: panelState, stepCount: volume.preferences.stepCount)
                     }
                     DevicePrioritySection(priority: priority, monitor: monitor)
                     if needsSoftwareVolume, keys.needsAccessibility, volume.isEnabled {

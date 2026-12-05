@@ -110,7 +110,10 @@ final class MenuPopoverController: NSObject, NSPopoverDelegate {
                   let buttonWindow = self.statusItem.button?.window,
                   buttonWindow.frame.contains(NSEvent.mouseLocation)
             else { return event }
-            self.onIconScroll(event.scrollingDeltaY)
+            self.onIconScroll(ScrollStepper.points(
+                deltaY: Double(event.scrollingDeltaY),
+                isPrecise: event.hasPreciseScrollingDeltas
+            ))
             return nil
         }
         // Esc closes the panel, as before.

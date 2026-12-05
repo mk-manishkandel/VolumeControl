@@ -12,6 +12,9 @@ import VolumeControlCore
 struct PerAppMixerSection: View {
     let mixer: PerAppMixer
     let panelState: PanelState
+    /// The volume keys' step count; scrolling over an app's slider moves it
+    /// by the same step.
+    let stepCount: Int
     @State private var showsInfo = false
     @State private var showsExcluded = false
     /// Apps playing sound now that aren't in the mixer, refreshed while the
@@ -22,9 +25,10 @@ struct PerAppMixerSection: View {
     /// one line, not a paragraph, so the panel stays short.
     @State private var isExpanded: Bool
 
-    init(mixer: PerAppMixer, panelState: PanelState) {
+    init(mixer: PerAppMixer, panelState: PanelState, stepCount: Int) {
         self.mixer = mixer
         self.panelState = panelState
+        self.stepCount = stepCount
         _isExpanded = State(initialValue: !mixer.apps.isEmpty)
     }
 
@@ -78,7 +82,7 @@ struct PerAppMixerSection: View {
             } else {
                 ForEach(mixer.apps, id: \.bundleID) { app in
                     HairlineDivider()
-                    AppVolumeRow(mixer: mixer, app: app)
+                    AppVolumeRow(mixer: mixer, app: app, stepCount: stepCount)
                 }
             }
             if !playingApps.playing.isEmpty {
@@ -88,7 +92,7 @@ struct PerAppMixerSection: View {
                     .padding(.top, mixer.apps.isEmpty ? 0 : 4)
                 ForEach(playingApps.playing) { app in
                     HairlineDivider()
-                    PlayingAppRow(mixer: mixer, app: app, monitor: playingApps)
+                    PlayingAppRow(mixer: mixer, app: app, monitor: playingApps, stepCount: stepCount)
                 }
             }
             if let status = mixer.status {
@@ -155,7 +159,9 @@ private struct PlayingAppRow: View {
     let mixer: PerAppMixer
     let app: MixerCandidate
     let monitor: PlayingAppsMonitor
+    let stepCount: Int
     @State private var level: Double = 1
+    @State private var scrollStepper = ScrollStepper()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -187,6 +193,16 @@ private struct PlayingAppRow: View {
                     monitor.refresh(mixer: mixer)
                 }
             )
+            .onScrollWheel { points in
+                // Scrolling down a step adds the app at that level at once;
+                // it is already at 100%, so scrolling up changes nothing.
+                let steps = scrollStepper.add(points)
+                let grid = Double(max(stepCount, 1))
+                let newLevel = min(max(((level * grid).rounded() + Double(steps)) / grid, 0), 1)
+                guard newLevel < 1 else { return }
+                mixer.addRunningApp(app, level: newLevel)
+                monitor.refresh(mixer: mixer)
+            }
         }
     }
 }
@@ -196,6 +212,8 @@ private struct PlayingAppRow: View {
 private struct AppVolumeRow: View {
     let mixer: PerAppMixer
     let app: AppVolume
+    let stepCount: Int
+    @State private var scrollStepper = ScrollStepper()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -242,6 +260,10 @@ private struct AppVolumeRow: View {
                 ), in: 0...1)
             )
             .disabled(!app.isEnabled)
+            .onScrollWheel { points in
+                guard app.isEnabled else { return }
+                mixer.nudgeLevel(steps: scrollStepper.add(points), stepCount: stepCount, forBundleID: app.bundleID)
+            }
         }
     }
 }

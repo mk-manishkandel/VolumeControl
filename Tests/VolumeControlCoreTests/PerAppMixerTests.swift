@@ -100,6 +100,19 @@ struct PerAppMixerTests {
         #expect(mixer.apps == [AppVolume(bundleID: "com.apple.Music", displayName: "Music", level: 0.4, isMuted: true)])
     }
 
+    @Test("scrolling over an app's slider moves it by the step size and unmutes it")
+    func nudgesLevel() {
+        let mixer = PerAppMixer(engine: FakePerAppEngine())
+        mixer.addApp(bundleID: "com.apple.Music", displayName: "Music", level: 0.5, isMuted: true)
+
+        mixer.nudgeLevel(steps: -2, stepCount: 20, forBundleID: "com.apple.Music")
+
+        #expect(mixer.apps.first?.level == 0.4)
+        #expect(mixer.apps.first?.isMuted == false)
+        mixer.nudgeLevel(steps: 50, stepCount: 20, forBundleID: "com.apple.Music")
+        #expect(mixer.apps.first?.level == 1)
+    }
+
     @Test("does not add the same app twice")
     func noDuplicates() {
         let mixer = PerAppMixer(engine: FakePerAppEngine())

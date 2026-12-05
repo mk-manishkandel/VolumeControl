@@ -26,11 +26,8 @@ public final class SoftwareVolumeController {
     public private(set) var maxLevel: Double = 1
     /// Global preferences: key-press step size, scroll-over-icon and night mode.
     public private(set) var preferences: VolumePreferences
-    /// Scroll-wheel movement not yet turned into a step, in points.
-    private var scrollRemainder: Double = 0
-    /// One scroll step needs this much wheel movement. A trackpad gesture sends
-    /// many small deltas; a mouse wheel sends about 10 points per notch.
-    private static let scrollPointsPerStep: Double = 10
+    /// Scroll movement over the menu bar icon or the slider, not yet a step.
+    private var scrollStepper = ScrollStepper()
 
     /// Whether the app, rather than macOS, should act on the volume keys right now.
     public var handlesVolumeKeys: Bool {
@@ -111,21 +108,26 @@ public final class SoftwareVolumeController {
         saveVolume()
     }
 
-    /// Scrolls the volume by one configured step per 10 points of wheel
-    /// movement. Positive movement (scrolling up) raises the volume, as with
-    /// the volume keys. Returns true when the level actually changed.
-    /// Ignored while software volume is not running or scrolling is off.
+    /// Scrolls the volume over the menu bar icon: one configured step per
+    /// `ScrollStepper.pointsPerStep` of movement. Positive movement (scrolling
+    /// up) raises the volume, as with the volume keys. Returns true when the
+    /// level actually changed. Ignored while software volume is not running
+    /// or scroll-over-icon is off.
     public func scroll(by deltaY: Double) -> Bool {
-        guard handlesVolumeKeys, preferences.scrollToChangeVolume else { return false }
-        scrollRemainder += deltaY
+        guard preferences.scrollToChangeVolume else { return false }
+        return scrollSlider(by: deltaY)
+    }
+
+    /// Scrolls the volume with the pointer over the menu's volume slider.
+    /// Works whether or not scroll-over-icon is on: scrolling a slider
+    /// you're pointing at is expected to move it.
+    public func scrollSlider(by deltaY: Double) -> Bool {
+        guard handlesVolumeKeys else { return false }
+        let steps = scrollStepper.add(deltaY)
+        guard steps != 0 else { return false }
         var changed = false
-        while scrollRemainder >= Self.scrollPointsPerStep {
-            scrollRemainder -= Self.scrollPointsPerStep
-            changed = press(.up, fine: false) || changed
-        }
-        while scrollRemainder <= -Self.scrollPointsPerStep {
-            scrollRemainder += Self.scrollPointsPerStep
-            changed = press(.down, fine: false) || changed
+        for _ in 0..<abs(steps) {
+            changed = press(steps > 0 ? .up : .down, fine: false) || changed
         }
         return changed
     }

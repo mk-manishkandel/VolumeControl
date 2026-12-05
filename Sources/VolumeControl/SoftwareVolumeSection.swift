@@ -49,6 +49,8 @@ struct VolumeCard: View {
         }
         .padding(8)
         .frostedCard(cornerRadius: 16)
+        // Scrolling anywhere on the card moves the volume, a step at a time.
+        .onScrollWheel { points in _ = volume.scrollSlider(by: points) }
     }
 }
 
