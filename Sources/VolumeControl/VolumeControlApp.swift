@@ -108,6 +108,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         monitor.start()
         startRefreshingMixer()
         keys.start()
+        // For checking the panel's layout in screenshots during development:
+        // `open VolumeControl.app --args --show-menu` opens it after launch.
+        if ProcessInfo.processInfo.arguments.contains("--show-menu") {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(1))
+                self?.popoverController?.showPopover()
+            }
+        }
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in

@@ -131,21 +131,15 @@ struct MenuContent: View {
                             VStack(alignment: .leading, spacing: 0) {
                                 if needsSoftwareVolume {
                                     SoftwareVolumeRow(volume: volume)
-                                    Rectangle()
-                                        .fill(.primary.opacity(0.12))
-                                        .frame(height: 0.5)
+                                    HairlineDivider()
                                         .padding(.vertical, 10)
                                     VolumeSettingsRows(volume: volume)
-                                    Rectangle()
-                                        .fill(.primary.opacity(0.12))
-                                        .frame(height: 0.5)
+                                    HairlineDivider()
                                         .padding(.vertical, 10)
                                 }
                                 LoginItemRow(loginItem: loginItem)
                             if updater.isAvailable {
-                                Rectangle()
-                                    .fill(.primary.opacity(0.12))
-                                    .frame(height: 0.5)
+                                HairlineDivider()
                                     .padding(.vertical, 10)
                                 SettingRow(
                                     title: "Check for updates",

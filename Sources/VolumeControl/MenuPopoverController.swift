@@ -185,7 +185,7 @@ final class MenuPopoverController: NSObject, NSPopoverDelegate {
         }
     }
 
-    private func showPopover() {
+    func showPopover() {
         guard let button = statusItem.button else { return }
         // A menu bar app is not the active app when its panel opens, and
         // the popover's `.transient` close-on-outside-click only engages

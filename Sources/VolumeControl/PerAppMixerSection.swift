@@ -77,6 +77,7 @@ struct PerAppMixerSection: View {
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 ForEach(mixer.apps, id: \.bundleID) { app in
+                    HairlineDivider()
                     AppVolumeRow(mixer: mixer, app: app)
                 }
             }
@@ -86,6 +87,7 @@ struct PerAppMixerSection: View {
                     .foregroundStyle(.secondary)
                     .padding(.top, mixer.apps.isEmpty ? 0 : 4)
                 ForEach(playingApps.playing) { app in
+                    HairlineDivider()
                     PlayingAppRow(mixer: mixer, app: app, monitor: playingApps)
                 }
             }
@@ -337,6 +339,8 @@ private struct AddAppMenu: View {
                 .font(.callout)
         }
         .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .glassButton()
         .controlSize(.small)
         .fixedSize()
         .help("Add any app running now to control its volume separately, even if it isn't playing yet.")

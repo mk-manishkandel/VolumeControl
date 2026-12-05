@@ -20,6 +20,16 @@ import SwiftUI
 /// So `glassPanel` is only for the app's own custom transparent panels
 /// (About, dialogs, the volume display capsule). The menu panel and the info
 /// popover are system panels and use no glass at all in this file.
+/// A thin line between rows inside a frosted card. A plain fill, not a
+/// system Divider, so it matches the cards' own translucent fill.
+struct HairlineDivider: View {
+    var body: some View {
+        Rectangle()
+            .fill(.primary.opacity(0.12))
+            .frame(height: 0.5)
+    }
+}
+
 /// Side of the glyph box in a small secondary icon button.
 private let smallIconGlyphSize: CGFloat = 12
 
