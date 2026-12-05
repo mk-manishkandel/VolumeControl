@@ -56,6 +56,25 @@ public enum PlayingApps {
     }
 }
 
+extension DiscoveredProcess {
+    /// The processes the mixer may tap: the apps AppKit lists, plus every
+    /// process Core Audio knows as an audio client. AppKit misses many
+    /// helper processes — Chrome plays its sound from an audio-service
+    /// helper that `NSRunningApplication` doesn't return — so tapping only
+    /// what AppKit lists left those apps' sound untouched. Each process ID
+    /// appears once, AppKit's first.
+    public static func merging(workspace: [DiscoveredProcess], audio: [AudioProcessInfo]) -> [DiscoveredProcess] {
+        var seen = Set(workspace.map(\.pid))
+        var merged = workspace
+        for process in audio {
+            guard let bundleID = process.bundleID, !seen.contains(process.pid) else { continue }
+            seen.insert(process.pid)
+            merged.append(DiscoveredProcess(pid: process.pid, bundleIdentifier: bundleID))
+        }
+        return merged
+    }
+}
+
 /// The "Playing now" list as it changes between refreshes. An app stays
 /// listed through a short pause (a gap between tracks, a quiet moment), and
 /// for as long as its slider is being dragged, so a row never disappears

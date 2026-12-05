@@ -119,3 +119,32 @@ struct PlayingAppsListTests {
         #expect(list.apps == [music, chrome])
     }
 }
+
+@Suite("Processes to tap")
+struct TappableProcessesTests {
+    @Test("adds audio processes AppKit doesn't list, such as Chrome's audio service")
+    func includesAudioOnlyProcesses() {
+        let workspace = [
+            DiscoveredProcess(pid: 21389, bundleIdentifier: "com.google.Chrome"),
+            DiscoveredProcess(pid: 27511, bundleIdentifier: "com.google.Chrome.helper"),
+        ]
+        let audio = [
+            AudioProcessInfo(pid: 27510, bundleID: "com.google.Chrome.helper", isPlaying: true),
+            AudioProcessInfo(pid: 27511, bundleID: "com.google.Chrome.helper", isPlaying: false),
+        ]
+
+        let merged = DiscoveredProcess.merging(workspace: workspace, audio: audio)
+
+        #expect(merged.map(\.pid) == [21389, 27511, 27510])
+        #expect(AppProcessGrouper.assign(["com.google.Chrome"], in: merged)["com.google.Chrome"] == [21389, 27511, 27510])
+    }
+
+    @Test("skips audio processes with no bundle ID")
+    func skipsUnnamedProcesses() {
+        let merged = DiscoveredProcess.merging(
+            workspace: [],
+            audio: [AudioProcessInfo(pid: 5, bundleID: nil, isPlaying: true)]
+        )
+        #expect(merged.isEmpty)
+    }
+}

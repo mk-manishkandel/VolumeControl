@@ -183,7 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// rebuilds taps whose processes or output actually changed.
     private func refreshMixerProcesses() {
         guard mixer.isActive else { return }
-        mixer.refreshRunningProcesses(RunningAppDiscovery.processes(for: mixer.apps.map(\.bundleID)))
+        mixer.refreshRunningProcesses(RunningAppDiscovery.processes())
     }
 
     /// Returns true when the key was handled here, so macOS doesn't also act on it.

@@ -1,18 +1,19 @@
 import AppKit
+import os
 import VolumeControlCore
 
 /// Finds the apps currently running, and the processes that belong to them,
 /// for the per-app mixer.
 ///
-/// `NSWorkspace.runningApplications` lists regular apps, but not their
-/// audio helper processes, so helpers are found separately:
-/// `NSRunningApplication.runningApplications(withBundleIdentifier:)` does
-/// return helper processes for a bundle ID, so each app is looked up with
-/// its known helper bundle IDs (see `AppProcessGrouper.helperBundleIDs`).
-/// Helpers an app uses that aren't in that list won't be found — the mixer
-/// then controls only the part of the app's sound that comes from the
-/// processes it did find, and the menu says so.
+/// `NSWorkspace.runningApplications` lists regular apps but misses many of
+/// their helper processes — including the ones that actually play sound,
+/// such as Chrome's audio service. So the processes to tap also come from
+/// Core Audio's own list of audio clients, which has every process that
+/// plays sound, with its bundle ID (see `DiscoveredProcess.merging`).
+@MainActor
 enum RunningAppDiscovery {
+    private static let logger = Logger(subsystem: "io.github.mk-manishkandel.VolumeControl", category: "per-app")
+
     /// The apps currently running, in the order macOS lists them, excluding
     /// VolumeControl itself and apps with no bundle ID.
     static func runningApps() -> [MixerCandidate] {
@@ -26,24 +27,20 @@ enum RunningAppDiscovery {
         }
     }
 
-    /// Every running process the mixer may need to tap, as bundle IDs and
-    /// process IDs: regular apps plus the helper processes of the apps in
-    /// `bundleIDs`.
-    static func processes(for bundleIDs: [String]) -> [DiscoveredProcess] {
-        var processes: [DiscoveredProcess] = NSWorkspace.shared.runningApplications.map {
+    /// Every running process the mixer may need to tap: running apps and
+    /// their helpers from AppKit, plus every audio process Core Audio knows.
+    /// If Core Audio's list can't be read, AppKit's list is used alone, and
+    /// apps whose sound comes from a missed helper stay at master volume.
+    static func processes() -> [DiscoveredProcess] {
+        let workspace = NSWorkspace.shared.runningApplications.map {
             DiscoveredProcess(pid: $0.processIdentifier, bundleIdentifier: $0.bundleIdentifier)
         }
-        var seen = Set(processes.map(\.pid))
-        for bundleID in bundleIDs {
-            for helperID in AppProcessGrouper.helperBundleIDs(for: bundleID) {
-                for helper in NSRunningApplication.runningApplications(withBundleIdentifier: helperID) {
-                    guard !seen.contains(helper.processIdentifier) else { continue }
-                    seen.insert(helper.processIdentifier)
-                    processes.append(DiscoveredProcess(pid: helper.processIdentifier, bundleIdentifier: helper.bundleIdentifier))
-                }
-            }
+        do throws(AudioDeviceError) {
+            return DiscoveredProcess.merging(workspace: workspace, audio: try CoreAudioProcessListing().audioProcesses())
+        } catch {
+            logger.error("Couldn't list audio processes, using running apps only: \(error.userMessage, privacy: .public)")
+            return workspace
         }
-        return processes
     }
 }
 
@@ -53,6 +50,6 @@ extension PerAppMixer {
     /// the new app would drop the other apps' taps.
     func addRunningApp(_ app: MixerCandidate, level: Double = 1, isMuted: Bool = false) {
         addApp(bundleID: app.bundleID, displayName: app.displayName, level: level, isMuted: isMuted)
-        refreshRunningProcesses(RunningAppDiscovery.processes(for: apps.map(\.bundleID)))
+        refreshRunningProcesses(RunningAppDiscovery.processes())
     }
 }

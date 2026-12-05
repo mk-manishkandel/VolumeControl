@@ -221,7 +221,7 @@ struct MenuContent: View {
         .onAppear {
             // The menu just opened: find the mixer apps' current processes
             // (an app that relaunched has new process IDs) and rebuild taps.
-            mixer.refreshRunningProcesses(RunningAppDiscovery.processes(for: mixer.apps.map(\.bundleID)))
+            mixer.refreshRunningProcesses(RunningAppDiscovery.processes())
         }
         // No glass here. The popover draws its own system panel (Liquid
         // Glass in macOS 26). Drawing a second glass surface on top of it

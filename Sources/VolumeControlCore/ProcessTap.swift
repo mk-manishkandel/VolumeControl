@@ -2,8 +2,8 @@ import CoreAudio
 import Foundation
 
 /// One running process, as the app layer sees it. The mixer only needs the
-/// process ID and the bundle ID; the app layer finds both (see
-/// `RunningAppDiscovery` in the app target).
+/// process ID and the bundle ID; the app layer finds both, from AppKit and
+/// Core Audio (see `RunningAppDiscovery` in the app target).
 public struct DiscoveredProcess: Sendable, Equatable {
     public let pid: pid_t
     public let bundleIdentifier: String?
@@ -30,14 +30,6 @@ public enum AppProcessGrouper {
     public static let helperBundlePrefixes: [String: [String]] = [
         "com.apple.Safari": ["com.apple.WebKit"],
     ]
-
-    /// The helper bundle IDs to look up for an app, in addition to processes
-    /// whose bundle ID is the app's own or starts with it plus a dot.
-    public static func helperBundleIDs(for bundleID: String) -> [String] {
-        var ids = [bundleID + ".helper", bundleID + ".Helper"]
-        ids.append(contentsOf: helperBundlePrefixes[bundleID] ?? [])
-        return ids
-    }
 
     /// Splits the processes between the apps in `bundleIDs`, giving each
     /// process to one app only, so no process is tapped twice (it would play
