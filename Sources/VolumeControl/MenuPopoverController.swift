@@ -36,6 +36,7 @@ final class MenuPopoverController: NSObject, NSPopoverDelegate {
     private let popover: NSPopover
     private let panelState = PanelState()
     private var scrollMonitor: Any?
+    private var globalScrollMonitor: Any?
     private var escapeMonitor: Any?
     private var clickMonitor: Any?
 
@@ -100,21 +101,21 @@ final class MenuPopoverController: NSObject, NSPopoverDelegate {
         observeVolume()
         observeIconVisibility()
 
-        // Scrolling over the icon changes the volume, as in 1.3.0. The
-        // status item button lives in its own small window in the menu bar,
-        // so a wheel event over it reaches this app; anything else is left
-        // alone. If the wheel is never delivered here, scrolling simply
-        // does nothing and the keys and slider still work.
+        // Scrolling over the icon changes the master volume. A local
+        // monitor only sees scrolls macOS delivers to this app, which a
+        // menu bar icon often doesn't get while another app is in front, so
+        // a global monitor catches the rest. Global monitoring of scrolls
+        // works because the app has Accessibility access for the volume
+        // keys; without it only the local monitor fires. Both check that
+        // the pointer is over the icon, and anything else is left alone.
         scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-            guard let self,
-                  let buttonWindow = self.statusItem.button?.window,
-                  buttonWindow.frame.contains(NSEvent.mouseLocation)
-            else { return event }
-            self.onIconScroll(ScrollStepper.points(
-                deltaY: Double(event.scrollingDeltaY),
-                isPrecise: event.hasPreciseScrollingDeltas
-            ))
+            guard let self, self.handleIconScroll(event) else { return event }
             return nil
+        }
+        globalScrollMonitor = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            MainActor.assumeIsolated {
+                _ = self?.handleIconScroll(event)
+            }
         }
         // Esc closes the panel, as before.
         escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -145,10 +146,27 @@ final class MenuPopoverController: NSObject, NSPopoverDelegate {
         }
     }
 
+    /// Changes the volume when a scroll happens with the pointer over the
+    /// menu bar icon. Returns whether it did, so the local monitor can keep
+    /// the scroll from going anywhere else.
+    private func handleIconScroll(_ event: NSEvent) -> Bool {
+        guard statusItem.isVisible,
+              let buttonWindow = statusItem.button?.window,
+              buttonWindow.frame.contains(NSEvent.mouseLocation)
+        else { return false }
+        onIconScroll(ScrollStepper.points(
+            deltaY: Double(event.scrollingDeltaY),
+            isPrecise: event.hasPreciseScrollingDeltas
+        ))
+        return true
+    }
+
     /// Removes the event monitors. Called when the app quits.
     func stop() {
         if let scrollMonitor { NSEvent.removeMonitor(scrollMonitor) }
         scrollMonitor = nil
+        if let globalScrollMonitor { NSEvent.removeMonitor(globalScrollMonitor) }
+        globalScrollMonitor = nil
         if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
         escapeMonitor = nil
         if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
