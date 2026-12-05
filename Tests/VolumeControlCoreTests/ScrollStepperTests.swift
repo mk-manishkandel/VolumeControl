@@ -26,4 +26,14 @@ struct ScrollStepperTests {
         #expect(ScrollStepper.points(deltaY: 0, isPrecise: false) == 0)
         #expect(ScrollStepper.points(deltaY: 2.5, isPrecise: true) == 2.5)
     }
+
+    @Test("with natural scrolling, moving fingers or the wheel up still turns the volume up")
+    func naturalScrollingKeepsUpAsUp() {
+        // Natural scrolling flips the reported movement: fingers moving up
+        // arrive as negative. Up must still mean louder.
+        #expect(ScrollStepper.points(deltaY: -2.5, isPrecise: true, isDirectionInverted: true) == 2.5)
+        #expect(ScrollStepper.points(deltaY: -1, isPrecise: false, isDirectionInverted: true) == ScrollStepper.pointsPerStep)
+        #expect(ScrollStepper.points(deltaY: 4, isPrecise: false, isDirectionInverted: true) == -ScrollStepper.pointsPerStep)
+        #expect(ScrollStepper.points(deltaY: 2.5, isPrecise: true, isDirectionInverted: false) == 2.5)
+    }
 }

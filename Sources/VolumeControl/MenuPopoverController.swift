@@ -156,7 +156,8 @@ final class MenuPopoverController: NSObject, NSPopoverDelegate {
         else { return false }
         onIconScroll(ScrollStepper.points(
             deltaY: Double(event.scrollingDeltaY),
-            isPrecise: event.hasPreciseScrollingDeltas
+            isPrecise: event.hasPreciseScrollingDeltas,
+            isDirectionInverted: event.isDirectionInvertedFromDevice
         ))
         return true
     }

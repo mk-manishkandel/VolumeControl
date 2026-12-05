@@ -4,6 +4,11 @@ All notable changes to VolumeControl. Versions follow [Semantic Versioning](http
 
 ## [Unreleased]
 
+### Fixed
+
+- **Scrolling up turns the volume up with natural scrolling on** (the macOS default). Over the menu bar icon and the sliders, moving two fingers or the mouse wheel up now always makes it louder; before, natural scrolling flipped it.
+- Scrolling over the volume slider or the bottom of the menu no longer changes the volume of a mixer app scrolled out of sight. Only what you can see reacts to the scroll.
+
 ## [1.4.0] - 2026-12-05
 
 ### Added

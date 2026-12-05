@@ -15,11 +15,18 @@ public struct ScrollStepper: Equatable, Sendable {
 
     public init() {}
 
-    /// The movement to count for one scroll event: the event's own movement
-    /// from a trackpad or precise wheel, one whole step per notch otherwise.
-    public static func points(deltaY: Double, isPrecise: Bool) -> Double {
-        guard !isPrecise, deltaY != 0 else { return deltaY }
-        return deltaY > 0 ? pointsPerStep : -pointsPerStep
+    /// The movement to count for one scroll event, positive when the fingers
+    /// or the wheel move up: the event's own movement from a trackpad or
+    /// precise wheel, one whole step per notch otherwise.
+    ///
+    /// `isDirectionInverted` is the event's `isDirectionInvertedFromDevice`.
+    /// Natural scrolling (the macOS default) flips the reported movement so
+    /// that content follows the fingers; a volume control follows the
+    /// gesture instead, so up is louder whatever the setting.
+    public static func points(deltaY: Double, isPrecise: Bool, isDirectionInverted: Bool = false) -> Double {
+        let upward = isDirectionInverted ? -deltaY : deltaY
+        guard !isPrecise, upward != 0 else { return upward }
+        return upward > 0 ? pointsPerStep : -pointsPerStep
     }
 
     /// Adds movement (positive is up) and returns how many whole steps it
