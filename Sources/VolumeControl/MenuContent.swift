@@ -23,6 +23,12 @@ struct MenuContent: View {
     /// header, volume slider, Report row, footer and padding (about 260).
     private var sectionsCap: CGFloat { max(panelHeightCap - 260, 120) }
 
+    /// Width of the custom scrollbar beside the sections.
+    private let scrollBarWidth: CGFloat = 4
+    /// How far the scrollbar sits into the panel's 16-point right margin,
+    /// clear of the cards' edge.
+    private let scrollBarInset: CGFloat = 10
+
     /// The sections' scroll position, for the thin custom scrollbar.
     /// A struct, not a tuple: `onScrollGeometryChange` needs its value
     /// type to conform to Equatable, and tuples cannot.
@@ -83,99 +89,100 @@ struct MenuContent: View {
         // the panel to a thin strip, and a locked height hid expanded
         // content below the fold — both were tried before — which is why
         // the height here is measured and capped, not fixed or open.)
-        // The scrollbar is a thin custom bar in its own gutter beside
-        // the sections, not the system scrollbar floating over the cards.
+        // The scrollbar is a thin custom bar in the panel's right margin,
+        // not the system scrollbar floating over the cards.
         VStack(alignment: .leading, spacing: 12) {
             OutputHeader(state: monitor.state, softwareVolumeOn: volume.isEnabled)
             if needsSoftwareVolume, case .running = volume.status {
                 VolumeCard(volume: volume)
             }
-            HStack(alignment: .top, spacing: 8) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        if needsSoftwareVolume, case .running = volume.status {
-                            PerAppMixerSection(mixer: mixer)
-                        }
-                        DevicePrioritySection(priority: priority, monitor: monitor)
-                        if needsSoftwareVolume, keys.needsAccessibility, volume.isEnabled {
-                            AccessibilityNotice()
-                        }
-                        // Settings as one frosted card, rows separated by a hairline inside it.
-                        // A plain button header, not a DisclosureGroup — the disclosure's
-                        // label renders its own font and only its chevron is tappable,
-                        // so the section looked different and would not open.
-                        VStack(alignment: .leading, spacing: 0) {
-                            Button {
-                                settingsExpanded.toggle()
-                            } label: {
-                                HStack {
-                                    Text("Settings")
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(.secondary)
-                                    Spacer()
-                                    Image(systemName: settingsExpanded ? "chevron.up" : "chevron.down")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            if settingsExpanded {
-                                VStack(alignment: .leading, spacing: 0) {
-                                    if needsSoftwareVolume {
-                                        SoftwareVolumeRow(volume: volume)
-                                        Rectangle()
-                                            .fill(.primary.opacity(0.12))
-                                            .frame(height: 0.5)
-                                            .padding(.vertical, 10)
-                                        VolumeSettingsRows(volume: volume)
-                                        Rectangle()
-                                            .fill(.primary.opacity(0.12))
-                                            .frame(height: 0.5)
-                                            .padding(.vertical, 10)
-                                    }
-                                    LoginItemRow(loginItem: loginItem)
-                                }
-                                .padding(.top, 10)
-                            }
-                        }
-                        .padding(12)
-                        .frostedCard(cornerRadius: 16)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if needsSoftwareVolume, case .running = volume.status {
+                        PerAppMixerSection(mixer: mixer)
                     }
-                    .onGeometryChange(for: CGSize.self) { proxy in proxy.size } action: { size in
-                        if sectionsHeight != size.height {
-                            sectionsHeight = size.height
+                    DevicePrioritySection(priority: priority, monitor: monitor)
+                    if needsSoftwareVolume, keys.needsAccessibility, volume.isEnabled {
+                        AccessibilityNotice()
+                    }
+                    // Settings as one frosted card, rows separated by a hairline inside it.
+                    // A plain button header, not a DisclosureGroup — the disclosure's
+                    // label renders its own font and only its chevron is tappable,
+                    // so the section looked different and would not open.
+                    VStack(alignment: .leading, spacing: 0) {
+                        Button {
+                            settingsExpanded.toggle()
+                        } label: {
+                            HStack {
+                                Text("Settings")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Image(systemName: settingsExpanded ? "chevron.up" : "chevron.down")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        if settingsExpanded {
+                            VStack(alignment: .leading, spacing: 0) {
+                                if needsSoftwareVolume {
+                                    SoftwareVolumeRow(volume: volume)
+                                    Rectangle()
+                                        .fill(.primary.opacity(0.12))
+                                        .frame(height: 0.5)
+                                        .padding(.vertical, 10)
+                                    VolumeSettingsRows(volume: volume)
+                                    Rectangle()
+                                        .fill(.primary.opacity(0.12))
+                                        .frame(height: 0.5)
+                                        .padding(.vertical, 10)
+                                }
+                                LoginItemRow(loginItem: loginItem)
+                            }
+                            .padding(.top, 10)
                         }
                     }
+                    .padding(12)
+                    .frostedCard(cornerRadius: 16)
                 }
-                .scrollIndicators(.hidden)
-                .onScrollGeometryChange(for: ScrollPosition.self) { geometry in
-                    ScrollPosition(
-                        offsetY: geometry.contentOffset.y,
-                        contentHeight: geometry.contentSize.height,
-                        containerHeight: geometry.containerSize.height
-                    )
-                } action: { _, newValue in
-                    scrollOffsetY = newValue.offsetY
-                    scrollContentHeight = newValue.contentHeight
-                    scrollContainerHeight = newValue.containerHeight
+                .onGeometryChange(for: CGSize.self) { proxy in proxy.size } action: { size in
+                    if sectionsHeight != size.height {
+                        sectionsHeight = size.height
+                    }
                 }
-                .frame(height: sectionsAreaHeight)
+            }
+            .scrollIndicators(.hidden)
+            .onScrollGeometryChange(for: ScrollPosition.self) { geometry in
+                ScrollPosition(
+                    offsetY: geometry.contentOffset.y,
+                    contentHeight: geometry.contentSize.height,
+                    containerHeight: geometry.containerSize.height
+                )
+            } action: { _, newValue in
+                scrollOffsetY = newValue.offsetY
+                scrollContentHeight = newValue.contentHeight
+                scrollContainerHeight = newValue.containerHeight
+            }
+            .frame(height: sectionsAreaHeight)
+            .overlay(alignment: .topTrailing) {
+                // The bar sits in the panel's right margin, outside the
+                // cards, so the cards are always as wide as the volume
+                // card above them, whether or not there is anything to
+                // scroll.
                 if scrollContentHeight > scrollContainerHeight {
                     ZStack(alignment: .top) {
                         RoundedRectangle(cornerRadius: 2)
                             .fill(.primary.opacity(0.15))
-                            .frame(width: 4)
+                            .frame(width: scrollBarWidth)
                         RoundedRectangle(cornerRadius: 2)
                             .fill(.primary.opacity(0.45))
-                            .frame(width: 4, height: scrollThumbHeight)
+                            .frame(width: scrollBarWidth, height: scrollThumbHeight)
                             .offset(y: scrollThumbOffset)
                     }
-                    .frame(width: 4, height: sectionsAreaHeight)
-                } else {
-                    // Nothing to scroll: keep the same 4-point gutter so the
-                    // cards do not jump sideways when the bar appears.
-                    Color.clear.frame(width: 4, height: sectionsAreaHeight)
+                    .frame(width: scrollBarWidth, height: sectionsAreaHeight)
+                    .offset(x: scrollBarInset)
                 }
             }
             // Report a problem is a quiet footer row now, not a whole card.
