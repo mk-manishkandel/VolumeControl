@@ -4,12 +4,24 @@ All notable changes to VolumeControl. Versions follow [Semantic Versioning](http
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-05
+
 ### Added
 
 - **Night mode.** Like a soundbar's night mode: quiet speech gets louder and loud scenes get softer, so films can be watched at night without riding the volume. Turn it on with the moon button next to the volume slider or in Settings. It works on the sound before the volume is applied, so it behaves the same at every level, applies to apps in the mixer too, and never lets the sound clip. Off by default.
 - **Apps playing sound appear in the mixer.** The per-app mixer lists the apps playing sound right now, so there's no need to add them one by one. Move an app's slider or click its mute button and it joins the mixer at that setting; until then it plays at master volume, untouched. Apps you excluded never appear.
 - **Scroll to change a slider.** With the pointer over the volume slider or an app's slider in the menu, the scroll wheel or trackpad moves it a step at a time (the volume keys' step size). One click of a mouse wheel is always one step.
 - **Automatic updates.** VolumeControl checks this project's GitHub releases once a day and asks before installing a new version, using Sparkle, the standard update tool for Mac apps. Updates are only installed when they're signed with VolumeControl's own key. Turn checking off in Settings, or check any time with **Check for Updates…** in the menu.
+
+### Fixed
+
+- **Per-app volume works for Chrome and similar browsers.** Chrome plays its sound from a hidden audio-service process that macOS doesn't list as part of the app, so its mixer slider did nothing. VolumeControl now finds every process playing an app's sound.
+- Scrolling over the menu bar icon changes the volume while another app is in front, not only when VolumeControl is.
+
+### Changed
+
+- Mixer rows show the app's name on top with its slider below, and less-used actions (remove, never control separately) moved into a ⋯ menu.
+- **Check for Updates…** and **Report a Problem…** sit side by side at the bottom of the menu.
 
 ## [1.3.2] - 2026-12-05
 
@@ -175,6 +187,8 @@ First release. Volume control for TVs and displays that macOS can't turn up or d
 - Built for Apple silicon Macs.
 - If a TV changes its sample rate while connected, switch the output away and back, or toggle Software volume, to rebuild the audio path.
 
+[1.4.0]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.4.0
+[1.3.2]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.3.2
 [1.3.1]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.3.1
 [1.3.0]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.3.0
 [1.2.12]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.2.12
