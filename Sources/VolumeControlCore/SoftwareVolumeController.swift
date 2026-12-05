@@ -24,7 +24,7 @@ public final class SoftwareVolumeController {
     public private(set) var isMuted = false
     /// The current device's maximum cap, as a level from 0 to 1. 1 means no cap.
     public private(set) var maxLevel: Double = 1
-    /// Global preferences: key-press step size and scroll-over-icon.
+    /// Global preferences: key-press step size, scroll-over-icon and night mode.
     public private(set) var preferences: VolumePreferences
     /// Scroll-wheel movement not yet turned into a step, in points.
     private var scrollRemainder: Double = 0
@@ -56,29 +56,50 @@ public final class SoftwareVolumeController {
         return isMuted ? 0 : VolumeCurve.gain(for: level)
     }
     private let preferencesStore: any VolumePreferencesStore
+    /// Shared with the audio engines, which read night mode on every buffer.
+    private let effects: AudioEffects
 
     public init(
         engine: any SoftwareVolumeEngine,
         store: any VolumeStore = InMemoryVolumeStore(),
-        preferencesStore: any VolumePreferencesStore = InMemoryVolumePreferencesStore()
+        preferencesStore: any VolumePreferencesStore = InMemoryVolumePreferencesStore(),
+        effects: AudioEffects = AudioEffects()
     ) {
         self.engine = engine
         self.store = store
         self.preferencesStore = preferencesStore
+        self.effects = effects
         self.preferences = preferencesStore.preferences()
+        effects.setNightMode(preferences.nightMode)
     }
 
     /// Changes the key-press step size and saves it. The fine (Shift+Option)
     /// step follows automatically: a quarter of the configured step.
     public func setStepCount(_ stepCount: Int) {
-        preferences = VolumePreferences(stepCount: stepCount, scrollToChangeVolume: preferences.scrollToChangeVolume)
-        preferencesStore.save(preferences)
+        savePreferences(VolumePreferences(
+            stepCount: stepCount, scrollToChangeVolume: preferences.scrollToChangeVolume, nightMode: preferences.nightMode
+        ))
     }
 
     /// Turns scroll-over-icon on or off and saves it.
     public func setScrollToChangeVolume(_ enabled: Bool) {
-        preferences = VolumePreferences(stepCount: preferences.stepCount, scrollToChangeVolume: enabled)
-        preferencesStore.save(preferences)
+        savePreferences(VolumePreferences(
+            stepCount: preferences.stepCount, scrollToChangeVolume: enabled, nightMode: preferences.nightMode
+        ))
+    }
+
+    /// Turns night mode on or off for all sound this app controls, and saves it.
+    /// Takes effect on the next audio buffer, without restarting the engine.
+    public func setNightMode(_ isOn: Bool) {
+        effects.setNightMode(isOn)
+        savePreferences(VolumePreferences(
+            stepCount: preferences.stepCount, scrollToChangeVolume: preferences.scrollToChangeVolume, nightMode: isOn
+        ))
+    }
+
+    private func savePreferences(_ newPreferences: VolumePreferences) {
+        preferences = newPreferences
+        preferencesStore.save(newPreferences)
     }
 
     /// Sets the current device's maximum cap (0 to 1), lowers the level to it

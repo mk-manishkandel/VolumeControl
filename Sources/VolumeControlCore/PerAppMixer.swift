@@ -70,12 +70,14 @@ public final class PerAppMixer {
 
     // MARK: - App list
 
-    /// Adds an app to the mixer at full volume. Ignored when the app is
-    /// already there or is excluded.
-    public func addApp(bundleID: String, displayName: String) {
+    /// Adds an app to the mixer, at full volume unless told otherwise.
+    /// Ignored when the app is already there or is excluded. The level and
+    /// mute are set before its tap starts, so an app added muted never
+    /// plays at full volume first.
+    public func addApp(bundleID: String, displayName: String, level: Double = 1, isMuted: Bool = false) {
         guard !apps.contains(where: { $0.bundleID == bundleID }) else { return }
         guard !store.excludedBundleIDs().contains(bundleID) else { return }
-        apps.append(AppVolume(bundleID: bundleID, displayName: displayName))
+        apps.append(AppVolume(bundleID: bundleID, displayName: displayName, level: level, isMuted: isMuted))
         save()
         rebuild()
     }

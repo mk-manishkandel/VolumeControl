@@ -21,13 +21,18 @@ public final class CoreAudioSoftwareVolumeEngine: SoftwareVolumeEngine {
     private static let logger = Logger(subsystem: "io.github.mk-manishkandel.VolumeControl", category: "engine")
 
     private let gainStore = GainStore()
+    private let effects: AudioEffects
     private let ioQueue = DispatchQueue(label: "VolumeControl.audio", qos: .userInteractive)
     private var running: Running?
     /// Processes with their own per-app tap, left out of the global tap so
     /// they don't play twice. Applied the next time the tap is created.
     private var excludedProcesses: [AudioObjectID] = []
 
-    public init() {}
+    /// `effects` is shared with the per-app engine, so night mode applies
+    /// to mixed apps too.
+    public init(effects: AudioEffects = AudioEffects()) {
+        self.effects = effects
+    }
 
     public func setGain(_ gain: Float) {
         gainStore.set(gain)
@@ -143,8 +148,12 @@ public final class CoreAudioSoftwareVolumeEngine: SoftwareVolumeEngine {
     /// The callback Core Audio runs for every audio buffer, on its own audio thread.
     /// `nonisolated` keeps it from being tied to the main thread: Swift checks that at run
     /// time and stops the app if the callback runs anywhere else.
-    nonisolated static func makeIOBlock(gainStore: GainStore) -> AudioThreadIOBlock {
-        let ramp = GainRamp(store: gainStore)
+    nonisolated static func makeIOBlock(
+        gainStore: GainStore,
+        effects: AudioEffects,
+        sampleRate: Double
+    ) -> AudioThreadIOBlock {
+        let ramp = GainRamp(store: gainStore, effects: effects, sampleRate: sampleRate)
         return { _, input, _, output, _ in
             ramp.process(input: input, output: output)
         }
@@ -153,7 +162,8 @@ public final class CoreAudioSoftwareVolumeEngine: SoftwareVolumeEngine {
     private func startIO(on aggregateID: AudioObjectID) throws(AudioDeviceError) -> AudioDeviceIOProcID {
         var procID: AudioDeviceIOProcID?
         var status = AudioDeviceCreateIOProcIDWithBlock(
-            &procID, aggregateID, ioQueue, Self.makeIOBlock(gainStore: gainStore)
+            &procID, aggregateID, ioQueue,
+            Self.makeIOBlock(gainStore: gainStore, effects: effects, sampleRate: Self.sampleRate(of: aggregateID))
         )
         guard status == noErr, let procID else {
             throw .engine(status: status, while: "adding the audio callback")
@@ -167,6 +177,24 @@ public final class CoreAudioSoftwareVolumeEngine: SoftwareVolumeEngine {
         return procID
     }
 
+    /// The device's sample rate, which night mode's timing depends on.
+    /// 48 kHz, the usual rate for TVs and displays, if it can't be read.
+    static func sampleRate(of deviceID: AudioObjectID) -> Double {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyNominalSampleRate,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var rate: Float64 = 0
+        var size = UInt32(MemoryLayout<Float64>.size)
+        let status = AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &rate)
+        guard status == noErr, rate > 0 else {
+            logger.error("Couldn't read the sample rate (\(status)), assuming 48 kHz")
+            return 48_000
+        }
+        return rate
+    }
+
     /// Clean-up steps can't be retried, but their failures are logged rather than ignored.
     private static func check(_ status: OSStatus, _ step: String) {
         guard status != noErr else { return }
@@ -175,24 +203,36 @@ public final class CoreAudioSoftwareVolumeEngine: SoftwareVolumeEngine {
 }
 
 /// Audio-thread state: the gain used for the last buffer, so each buffer ramps smoothly
-/// from the previous gain to the new one. Only the audio thread touches `lastGain`.
+/// from the previous gain to the new one, and night mode's compressor. Only the
+/// audio thread touches `lastGain` and `compressor`.
 private final class GainRamp: @unchecked Sendable {
     private let store: GainStore
+    private let effects: AudioEffects
+    private let compressor: NightModeCompressor
     private var lastGain: Float
 
-    init(store: GainStore) {
+    init(store: GainStore, effects: AudioEffects, sampleRate: Double) {
         self.store = store
+        self.effects = effects
+        compressor = NightModeCompressor(sampleRate: sampleRate)
         lastGain = store.gain
     }
 
     func process(input: UnsafePointer<AudioBufferList>, output: UnsafeMutablePointer<AudioBufferList>) {
         let target = store.gain
-        GainProcessor.process(
-            input: UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input)),
-            output: UnsafeMutableAudioBufferListPointer(output),
-            startGain: lastGain,
-            endGain: target
-        )
+        let inputList = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
+        let outputList = UnsafeMutableAudioBufferListPointer(output)
+        let nightMode = effects.nightMode
+        if nightMode || compressor.isActive {
+            // Compress the sound as it is, then apply the volume, so night
+            // mode sounds the same at every volume level. Also runs while
+            // night mode fades out after being switched off.
+            GainProcessor.process(input: inputList, output: outputList, startGain: 1, endGain: 1)
+            compressor.process(outputList, enabled: nightMode)
+            GainProcessor.applyGain(to: outputList, startGain: lastGain, endGain: target)
+        } else {
+            GainProcessor.process(input: inputList, output: outputList, startGain: lastGain, endGain: target)
+        }
         lastGain = target
     }
 }

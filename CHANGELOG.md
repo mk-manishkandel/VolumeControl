@@ -2,6 +2,14 @@
 
 All notable changes to VolumeControl. Versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- **Night mode.** Like a soundbar's night mode: quiet speech gets louder and loud scenes get softer, so films can be watched at night without riding the volume. Turn it on with the moon button next to the volume slider or in Settings. It works on the sound before the volume is applied, so it behaves the same at every level, applies to apps in the mixer too, and never lets the sound clip. Off by default.
+- **Apps playing sound appear in the mixer.** The per-app mixer lists the apps playing sound right now, so there's no need to add them one by one. Move an app's slider or click its mute button and it joins the mixer at that setting; until then it plays at master volume, untouched. Apps you excluded never appear.
+- **Automatic updates.** VolumeControl checks this project's GitHub releases once a day and asks before installing a new version, using Sparkle, the standard update tool for Mac apps. Updates are only installed when they're signed with VolumeControl's own key. Turn checking off in Settings, or check any time with **Check for Updates…** in the menu.
+
 ## [1.3.2] - 2026-12-05
 
 ### Fixed

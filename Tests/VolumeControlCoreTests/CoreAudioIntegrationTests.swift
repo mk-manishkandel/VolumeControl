@@ -21,4 +21,15 @@ struct CoreAudioIntegrationTests {
         try notifier.start {}
         notifier.stop()
     }
+
+    @Test("lists the real audio processes, each with a process ID")
+    func listsRealAudioProcesses() throws {
+        let processes = try CoreAudioProcessListing().audioProcesses()
+
+        // coreaudiod's clients always include at least this test process.
+        #expect(!processes.isEmpty)
+        #expect(processes.allSatisfy { $0.pid > 0 })
+        print("Audio processes: \(processes.count), playing now: "
+            + processes.filter(\.isPlaying).map { $0.bundleID ?? "pid \($0.pid)" }.joined(separator: ", "))
+    }
 }

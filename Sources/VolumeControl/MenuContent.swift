@@ -14,14 +14,16 @@ struct MenuContent: View {
     let keys: MediaKeyInterceptor
     let loginItem: LoginItem
     let reporter: ProblemReporter
+    let updater: AppUpdater
+    let panelState: PanelState
     /// Half the height of the screen the icon is on. The panel never
     /// grows taller than this; beyond it the sections scroll inside.
     /// (Set by MenuPopoverController, from the screen the status item is on.)
     let panelHeightCap: CGFloat
 
     /// The most room the sections area may take: the panel cap less the
-    /// header, volume slider, Report row, footer and padding (about 260).
-    private var sectionsCap: CGFloat { max(panelHeightCap - 260, 120) }
+    /// header, volume slider, footer rows, footer and padding (about 290).
+    private var sectionsCap: CGFloat { max(panelHeightCap - 290, 120) }
 
     /// Width of the custom scrollbar beside the sections.
     private let scrollBarWidth: CGFloat = 4
@@ -99,7 +101,7 @@ struct MenuContent: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if needsSoftwareVolume, case .running = volume.status {
-                        PerAppMixerSection(mixer: mixer)
+                        PerAppMixerSection(mixer: mixer, panelState: panelState)
                     }
                     DevicePrioritySection(priority: priority, monitor: monitor)
                     if needsSoftwareVolume, keys.needsAccessibility, volume.isEnabled {
@@ -140,6 +142,17 @@ struct MenuContent: View {
                                         .padding(.vertical, 10)
                                 }
                                 LoginItemRow(loginItem: loginItem)
+                            if updater.isAvailable {
+                                Rectangle()
+                                    .fill(.primary.opacity(0.12))
+                                    .frame(height: 0.5)
+                                    .padding(.vertical, 10)
+                                SettingRow(
+                                    title: "Check for updates",
+                                    detail: "Look for a new version once a day. You choose whether to install it.",
+                                    isOn: Binding(get: { updater.automaticallyChecks }, set: { updater.setAutomaticallyChecks($0) })
+                                )
+                            }
                             }
                             .padding(.top, 10)
                         }
@@ -185,8 +198,19 @@ struct MenuContent: View {
                     .offset(x: scrollBarInset)
                 }
             }
-            // Report a problem is a quiet footer row now, not a whole card.
-            ReportProblemButton(reporter: reporter)
+            // Report a problem and updates are quiet footer rows, not whole cards.
+            VStack(alignment: .leading, spacing: 8) {
+                if updater.isAvailable {
+                    FooterRow(symbol: "arrow.down.circle", title: "Check for Updates…", trailingSymbol: nil) {
+                        updater.checkForUpdates()
+                    }
+                    .help("See whether a newer VolumeControl is available.")
+                }
+                FooterRow(symbol: "exclamationmark.bubble", title: "Report a Problem…", trailingSymbol: "arrow.up.forward") {
+                    reporter.reportProblem()
+                }
+                .help("You can review everything before it's sent.")
+            }
             MenuFooter()
         }
         .padding(.horizontal, 16)
@@ -239,30 +263,34 @@ extension SettingRow where Info == EmptyView {
     }
 }
 
-/// Opens a pre-filled GitHub issue for the person to review and submit.
-private struct ReportProblemButton: View {
-    let reporter: ProblemReporter
+/// A quiet footer row: an icon, a title and an optional trailing symbol.
+/// Used for Check for Updates and Report a Problem, which opens a pre-filled
+/// GitHub issue for the person to review and submit.
+private struct FooterRow: View {
+    let symbol: String
+    let title: String
+    let trailingSymbol: String?
+    let action: () -> Void
 
     var body: some View {
-        Button {
-            reporter.reportProblem()
-        } label: {
+        Button(action: action) {
             HStack(spacing: 8) {
-                Image(systemName: "exclamationmark.bubble")
+                Image(systemName: symbol)
                     .foregroundStyle(.secondary)
                     .frame(width: 18)
-                Text("Report a Problem…")
+                Text(title)
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Image(systemName: "arrow.up.forward")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                if let trailingSymbol {
+                    Image(systemName: trailingSymbol)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("You can review everything before it's sent.")
     }
 }
 

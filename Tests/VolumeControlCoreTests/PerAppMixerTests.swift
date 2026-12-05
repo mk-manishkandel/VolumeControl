@@ -90,6 +90,16 @@ struct PerAppMixerTests {
         #expect(mixer.apps == [AppVolume(bundleID: "com.apple.Music", displayName: "Music")])
     }
 
+    @Test("adds an app already muted, so it never plays at full volume first")
+    func addsAppMuted() {
+        let engine = FakePerAppEngine()
+        let mixer = PerAppMixer(engine: engine)
+
+        mixer.addApp(bundleID: "com.apple.Music", displayName: "Music", level: 0.4, isMuted: true)
+
+        #expect(mixer.apps == [AppVolume(bundleID: "com.apple.Music", displayName: "Music", level: 0.4, isMuted: true)])
+    }
+
     @Test("does not add the same app twice")
     func noDuplicates() {
         let mixer = PerAppMixer(engine: FakePerAppEngine())

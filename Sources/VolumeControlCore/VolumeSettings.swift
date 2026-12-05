@@ -1,7 +1,7 @@
 import Foundation
 import os
 
-/// Global volume preferences: the key-press step size and scroll-over-icon.
+/// Global volume preferences: the key-press step size, scroll-over-icon and night mode.
 /// The per-device maximum cap lives on `DeviceVolume` instead, because a loud
 /// TV and quiet headphones need different caps.
 public struct VolumePreferences: Codable, Equatable, Sendable {
@@ -10,21 +10,26 @@ public struct VolumePreferences: Codable, Equatable, Sendable {
     public var stepCount: Int
     /// Whether scrolling over the menu bar icon changes the volume.
     public var scrollToChangeVolume: Bool
+    /// Night mode: quieter loud scenes and clearer speech. Off by default.
+    public var nightMode: Bool
 
-    public init(stepCount: Int, scrollToChangeVolume: Bool) {
+    public init(stepCount: Int, scrollToChangeVolume: Bool, nightMode: Bool = false) {
         // Only the offered step sizes are valid; anything else falls back
         // to the macOS default instead of producing a strange step.
         self.stepCount = Self.stepCountOptions.contains(stepCount) ? stepCount : 16
         self.scrollToChangeVolume = scrollToChangeVolume
+        self.nightMode = nightMode
     }
 
     /// Decoding goes through `init`, so a saved step size that isn't offered
     /// (for example from a hand-edited settings file) falls back to the default.
+    /// Preferences saved before night mode existed load with it off.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             stepCount: try container.decode(Int.self, forKey: .stepCount),
-            scrollToChangeVolume: try container.decode(Bool.self, forKey: .scrollToChangeVolume)
+            scrollToChangeVolume: try container.decode(Bool.self, forKey: .scrollToChangeVolume),
+            nightMode: try container.decodeIfPresent(Bool.self, forKey: .nightMode) ?? false
         )
     }
 

@@ -18,6 +18,43 @@ struct SoftwareVolumeControllerTests {
         #expect(controller.status == .running("LG TV"))
     }
 
+    @Test("night mode switches the shared audio effect and is saved")
+    func nightModeSwitchesEffectAndSaves() {
+        let effects = AudioEffects()
+        let store = InMemoryVolumePreferencesStore()
+        let controller = SoftwareVolumeController(engine: FakeVolumeEngine(), preferencesStore: store, effects: effects)
+
+        controller.setNightMode(true)
+
+        #expect(effects.nightMode)
+        #expect(controller.preferences.nightMode)
+        #expect(store.preferences().nightMode)
+        controller.setNightMode(false)
+        #expect(effects.nightMode == false)
+    }
+
+    @Test("a saved night mode is applied at launch")
+    func nightModeRestoredAtLaunch() {
+        let effects = AudioEffects()
+        let store = InMemoryVolumePreferencesStore()
+        store.save(VolumePreferences(stepCount: 16, scrollToChangeVolume: true, nightMode: true))
+
+        _ = SoftwareVolumeController(engine: FakeVolumeEngine(), preferencesStore: store, effects: effects)
+
+        #expect(effects.nightMode)
+    }
+
+    @Test("changing the step size or scrolling keeps night mode")
+    func otherPreferencesKeepNightMode() {
+        let controller = SoftwareVolumeController(engine: FakeVolumeEngine())
+        controller.setNightMode(true)
+
+        controller.setStepCount(50)
+        controller.setScrollToChangeVolume(false)
+
+        #expect(controller.preferences.nightMode)
+    }
+
     @Test("reports the master gain, including mute and cap, for mixed apps to follow")
     func reportsOutputGain() {
         let controller = SoftwareVolumeController(engine: FakeVolumeEngine())

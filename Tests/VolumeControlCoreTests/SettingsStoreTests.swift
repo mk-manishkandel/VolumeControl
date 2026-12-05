@@ -81,6 +81,27 @@ struct SettingsStoreTests {
         }
     }
 
+    @Test("night mode is saved and read back")
+    func nightModeRoundTrip() {
+        withDefaults { defaults in
+            let saved = VolumePreferences(stepCount: 20, scrollToChangeVolume: true, nightMode: true)
+            UserDefaultsVolumePreferencesStore(defaults: defaults).save(saved)
+
+            #expect(UserDefaultsVolumePreferencesStore(defaults: defaults).preferences() == saved)
+        }
+    }
+
+    @Test("preferences saved before night mode existed load with it off")
+    func nightModeMissingLoadsOff() {
+        withDefaults { defaults in
+            defaults.set(Data(#"{"stepCount":20,"scrollToChangeVolume":false}"#.utf8), forKey: UserDefaultsVolumePreferencesStore.key)
+
+            let loaded = UserDefaultsVolumePreferencesStore(defaults: defaults).preferences()
+
+            #expect(loaded == VolumePreferences(stepCount: 20, scrollToChangeVolume: false, nightMode: false))
+        }
+    }
+
     @Test("damaged preferences load as the defaults")
     func damagedPreferences() {
         withDefaults { defaults in

@@ -36,6 +36,27 @@ public enum GainProcessor {
         }
     }
 
+    /// Scales audio already in `buffers` in place, with the same straight-line
+    /// ramp as `process`. Used after night mode, which works before the volume.
+    public static func applyGain(
+        to buffers: UnsafeMutableAudioBufferListPointer,
+        startGain: Float,
+        endGain: Float
+    ) {
+        for buffer in buffers {
+            let channels = Int(buffer.mNumberChannels)
+            guard channels > 0, let data = buffer.mData?.assumingMemoryBound(to: Float.self) else { continue }
+            let frames = Int(buffer.mDataByteSize) / (channels * MemoryLayout<Float>.size)
+            let gainStep = frames > 0 ? (endGain - startGain) / Float(frames) : 0
+            for frame in 0..<frames {
+                let gain = startGain + gainStep * Float(frame)
+                for channel in 0..<channels {
+                    data[frame * channels + channel] *= gain
+                }
+            }
+        }
+    }
+
     private static func totalChannels(in list: UnsafeMutableAudioBufferListPointer) -> Int {
         list.reduce(0) { $0 + Int($1.mNumberChannels) }
     }

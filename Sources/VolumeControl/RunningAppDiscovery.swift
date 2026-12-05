@@ -1,13 +1,6 @@
 import AppKit
 import VolumeControlCore
 
-/// One app the person can add to the per-app mixer.
-struct RunningApp: Identifiable, Equatable {
-    let bundleID: String
-    let displayName: String
-    var id: String { bundleID }
-}
-
 /// Finds the apps currently running, and the processes that belong to them,
 /// for the per-app mixer.
 ///
@@ -22,14 +15,14 @@ struct RunningApp: Identifiable, Equatable {
 enum RunningAppDiscovery {
     /// The apps currently running, in the order macOS lists them, excluding
     /// VolumeControl itself and apps with no bundle ID.
-    static func runningApps() -> [RunningApp] {
+    static func runningApps() -> [MixerCandidate] {
         NSWorkspace.shared.runningApplications.compactMap { app in
             guard app.activationPolicy == .regular,
                   let bundleID = app.bundleIdentifier,
                   bundleID != Bundle.main.bundleIdentifier,
                   let name = app.localizedName
             else { return nil }
-            return RunningApp(bundleID: bundleID, displayName: name)
+            return MixerCandidate(bundleID: bundleID, displayName: name)
         }
     }
 
@@ -51,5 +44,15 @@ enum RunningAppDiscovery {
             }
         }
         return processes
+    }
+}
+
+extension PerAppMixer {
+    /// Adds a running app and taps it right away. Refreshes with the processes
+    /// of every app in the mixer, not just the new one — refreshing with only
+    /// the new app would drop the other apps' taps.
+    func addRunningApp(_ app: MixerCandidate, level: Double = 1, isMuted: Bool = false) {
+        addApp(bundleID: app.bundleID, displayName: app.displayName, level: level, isMuted: isMuted)
+        refreshRunningProcesses(RunningAppDiscovery.processes(for: apps.map(\.bundleID)))
     }
 }

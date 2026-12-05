@@ -56,8 +56,12 @@ public final class CoreAudioPerAppVolumeEngine: PerAppVolumeEngine {
     private static let logger = Logger(subsystem: "io.github.mk-manishkandel.VolumeControl", category: "per-app")
 
     private var running: [String: RunningTap] = [:]
+    private let effects: AudioEffects
 
-    public init() {}
+    /// `effects` is the master engine's, so night mode applies to mixed apps too.
+    public init(effects: AudioEffects = AudioEffects()) {
+        self.effects = effects
+    }
 
     public func rebuild(taps: [PerAppTapRequest], outputUID: String) throws(AudioDeviceError) {
         let current = running.mapValues { PerAppTapPlan.RunningTap(processObjectIDs: $0.processObjectIDs, outputUID: $0.outputUID) }
@@ -91,7 +95,7 @@ public final class CoreAudioPerAppVolumeEngine: PerAppVolumeEngine {
             let aggregateID = try Self.createAggregate(outputUID: outputUID, tapUID: tap.uid)
             do throws(AudioDeviceError) {
                 let ioQueue = DispatchQueue(label: "VolumeControl.per-app-audio.\(request.bundleID)", qos: .userInteractive)
-                let ioProcID = try Self.startIO(on: aggregateID, queue: ioQueue, gainStore: gainStore)
+                let ioProcID = try startIO(on: aggregateID, queue: ioQueue, gainStore: gainStore)
                 return RunningTap(
                     tapID: tap.id, aggregateID: aggregateID, ioProcID: ioProcID, gainStore: gainStore,
                     processObjectIDs: request.processObjectIDs, outputUID: outputUID, ioQueue: ioQueue
@@ -157,11 +161,13 @@ public final class CoreAudioPerAppVolumeEngine: PerAppVolumeEngine {
         check(AudioHardwareDestroyAggregateDevice(id), "removing the per-app audio device")
     }
 
-    private static func startIO(on aggregateID: AudioObjectID, queue: DispatchQueue, gainStore: GainStore) throws(AudioDeviceError) -> AudioDeviceIOProcID {
+    private func startIO(on aggregateID: AudioObjectID, queue: DispatchQueue, gainStore: GainStore) throws(AudioDeviceError) -> AudioDeviceIOProcID {
         var procID: AudioDeviceIOProcID?
-        var status = AudioDeviceCreateIOProcIDWithBlock(
-            &procID, aggregateID, queue, CoreAudioSoftwareVolumeEngine.makeIOBlock(gainStore: gainStore)
+        let block = CoreAudioSoftwareVolumeEngine.makeIOBlock(
+            gainStore: gainStore, effects: effects,
+            sampleRate: CoreAudioSoftwareVolumeEngine.sampleRate(of: aggregateID)
         )
+        var status = AudioDeviceCreateIOProcIDWithBlock(&procID, aggregateID, queue, block)
         guard status == noErr, let procID else {
             throw .engine(status: status, while: "adding the per-app audio callback")
         }

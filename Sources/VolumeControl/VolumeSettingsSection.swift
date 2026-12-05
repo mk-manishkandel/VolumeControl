@@ -1,7 +1,7 @@
 import SwiftUI
 import VolumeControlCore
 
-/// Step size, scroll-over-icon and the per-device maximum cap, in the menu's
+/// Night mode, step size, scroll-over-icon and the per-device maximum cap, in the menu's
 /// Settings card. Plain system controls only — the MenuBarExtra `.window`
 /// already is the Liquid Glass panel, so nothing here draws glass.
 struct VolumeSettingsRows: View {
@@ -12,6 +12,12 @@ struct VolumeSettingsRows: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            SettingRow(
+                title: "Night mode",
+                detail: "Quiet speech gets louder and loud scenes get softer, like a soundbar's night mode.",
+                isOn: Binding(get: { volume.preferences.nightMode }, set: { volume.setNightMode($0) })
+            )
+
             Picker("Key-press step", selection: Binding(
                 get: { volume.preferences.stepCount },
                 set: { volume.setStepCount($0) }

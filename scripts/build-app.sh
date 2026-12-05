@@ -23,6 +23,15 @@ cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 # Regenerate with: swift scripts/make-icon.swift
 cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 
+# Sparkle (automatic updates). ditto keeps the framework's symlinks and its
+# own signature from the Sparkle project, which covers its helper tools.
+if [[ ! -d "$BIN_DIR/Sparkle.framework" ]]; then
+    echo "error: Sparkle.framework not found in $BIN_DIR" >&2
+    exit 1
+fi
+mkdir -p "$APP/Contents/Frameworks"
+ditto "$BIN_DIR/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
+
 # Ad-hoc signature with a fixed identity (the bundle ID) instead of the default,
 # which is a hash of this exact build. macOS ties Accessibility and System Audio
 # Recording permission to that identity, so with the default every rebuild loses
@@ -32,5 +41,9 @@ codesign --force --sign - \
     --identifier "$BUNDLE_ID" \
     --requirements "=designated => identifier \"$BUNDLE_ID\"" \
     "$APP"
+# The app is signed without the hardened runtime, which is what lets it load
+# Sparkle.framework with Sparkle's own signature. Adding --options runtime
+# would need the framework re-signed with the same identity.
+codesign --verify --deep --strict "$APP"
 
 echo "Built $APP"

@@ -25,13 +25,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         reader: CoreAudioDeviceReader(),
         notifier: CoreAudioOutputChangeNotifier()
     )
+    /// Night mode, shared by the master tap and every per-app tap, so mixed
+    /// apps get it too.
+    private static let audioEffects = AudioEffects()
     let volume = SoftwareVolumeController(
-        engine: CoreAudioSoftwareVolumeEngine(),
+        engine: CoreAudioSoftwareVolumeEngine(effects: audioEffects),
         store: UserDefaultsVolumeStore(),
-        preferencesStore: UserDefaultsVolumePreferencesStore()
+        preferencesStore: UserDefaultsVolumePreferencesStore(),
+        effects: audioEffects
     )
     let mixer = PerAppMixer(
-        engine: CoreAudioPerAppVolumeEngine(),
+        engine: CoreAudioPerAppVolumeEngine(effects: audioEffects),
         store: UserDefaultsAppVolumeStore()
     )
     let priority = DevicePriorityController(
@@ -39,6 +43,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switcher: CoreAudioOutputSwitcher()
     )
     let loginItem = LoginItem()
+    /// Sparkle starts checking on its schedule as soon as it is created.
+    let updater = AppUpdater()
     let iconVisibility = MenuBarIconVisibility()
     private var popoverController: MenuPopoverController?
     private let hud = VolumeHUD()
@@ -95,6 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             keys: keys,
             loginItem: loginItem,
             reporter: reporter,
+            updater: updater,
             iconVisibility: iconVisibility,
             onIconScroll: { [weak self] delta in self?.handleIconScroll(delta) }
         )

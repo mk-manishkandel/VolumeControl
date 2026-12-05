@@ -17,6 +17,15 @@ import VolumeControlCore
 /// Glass in macOS 26), so MenuContent stays free of glass, as before.
 /// The popover shows the usual small arrow pointing at the icon; that is
 /// the standard macOS popover look, and it is what keeps it attached.
+/// Whether the panel is on screen, for views that should only work while it
+/// is (such as the mixer's playing-now refresh). An NSPopover keeps its
+/// SwiftUI view alive while closed, so the view can't tell on its own.
+@MainActor
+@Observable
+final class PanelState {
+    var isOpen = false
+}
+
 @MainActor
 final class MenuPopoverController: NSObject, NSPopoverDelegate {
     private let volume: SoftwareVolumeController
@@ -25,6 +34,7 @@ final class MenuPopoverController: NSObject, NSPopoverDelegate {
 
     private let statusItem: NSStatusItem
     private let popover: NSPopover
+    private let panelState = PanelState()
     private var scrollMonitor: Any?
     private var escapeMonitor: Any?
     private var clickMonitor: Any?
@@ -40,6 +50,7 @@ final class MenuPopoverController: NSObject, NSPopoverDelegate {
         keys: MediaKeyInterceptor,
         loginItem: LoginItem,
         reporter: ProblemReporter,
+        updater: AppUpdater,
         iconVisibility: MenuBarIconVisibility,
         onIconScroll: @escaping (Double) -> Void
     ) {
@@ -62,6 +73,8 @@ final class MenuPopoverController: NSObject, NSPopoverDelegate {
             keys: keys,
             loginItem: loginItem,
             reporter: reporter,
+            updater: updater,
+            panelState: panelState,
             panelHeightCap: screenHeight * 0.5
         )
         let hostingController = NSHostingController(rootView: content)
@@ -182,6 +195,7 @@ final class MenuPopoverController: NSObject, NSPopoverDelegate {
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         button.isHighlighted = true
+        panelState.isOpen = true
     }
 
     private func closePopover() {
@@ -194,6 +208,7 @@ final class MenuPopoverController: NSObject, NSPopoverDelegate {
         // Called on the main thread; hop to the actor to touch the button.
         Task { @MainActor [weak self] in
             self?.statusItem.button?.isHighlighted = false
+            self?.panelState.isOpen = false
         }
     }
 

@@ -26,7 +26,9 @@ When sound goes to a TV or monitor over HDMI, DisplayPort or USB-C, macOS greys 
 
 - **Volume keys that work:** volume up, down and mute for TVs and monitors that macOS can't control. Shift+Option+volume moves in quarter steps.
 - **Your step size, your cap:** pick how much one key press changes the volume (1%, 2%, 5%, 6% macOS default or 10%), scroll over the menu bar icon to change it, and set a maximum volume per device so a loud TV can never go above 80%.
-- **Per-app volume:** add an app to the mixer for its own slider and mute, remembered per app. An app's volume is a fraction of the master volume, so it can never exceed the master level or its cap.
+- **Per-app volume:** apps playing sound appear in the mixer on their own; move one's slider to give it its own volume, remembered per app. You can still add any running app by hand. An app's volume is a fraction of the master volume, so it can never exceed the master level or its cap.
+- **Night mode:** like a soundbar's night mode, quiet speech gets louder and loud scenes get softer. Turn it on with the moon button next to the volume slider, or in Settings.
+- **Automatic updates:** checks GitHub for a new version once a day and asks before installing it. Each update is signed, and the app only installs updates signed with VolumeControl's own key. You can turn checking off in Settings, or check any time with **Check for Updates…** in the menu.
 - **Auto-switching:** a priority list of outputs. Headphones connecting switches to them; the current output disappearing falls back to the next one on the list, so unplugging headphones never blasts sound from the speakers. Off until you turn on **Auto-switch outputs** in the menu.
 - **Native look:**
   - A Liquid Glass volume display, shown on the screen you're working on.
@@ -62,6 +64,8 @@ Tested with an LG TV over HDMI and an external monitor. It works with any TV or 
    | **System Audio Recording** | To lower the sound before it reaches the TV or monitor. Audio is never recorded, saved or sent anywhere. |
 
 5. Turn on **Launch at login** in the menu if you want it to start automatically.
+
+From 1.4.0 on, VolumeControl updates itself: you only need to download it once.
 
 ## Use
 
@@ -110,6 +114,10 @@ open build/VolumeControl.app
   swift scripts/make-icon.swift
   ```
 - **Signing:** local builds are signed with the app's bundle ID as a fixed identity, so macOS keeps your permissions when you rebuild. To give others a build, sign it with an Apple Developer ID and notarize it.
+- **Publishing an update:** zip the release app with `ditto -c -k --sequesterRsrc --keepParent`, then write its appcast and upload it to the GitHub release as `appcast.xml`, next to the zip. Installed apps read it from the latest release. The script signs the zip with the Sparkle key in the maintainer's login Keychain:
+  ```bash
+  scripts/make-appcast.sh VolumeControl-1.4.0.zip appcast.xml
+  ```
 
 ## Troubleshooting
 
@@ -130,7 +138,7 @@ To see what the app is doing, run this in Terminal:
 
 ## Privacy
 
-VolumeControl works entirely on your Mac. It doesn't record, save or send audio, and it has no network access. Problem and crash reports only open a pre-filled issue in your browser: you see everything in it, and nothing is sent unless you submit it. It stores only its own settings, on your Mac: each device's volume, mute and maximum, per-app volumes and excluded apps, the output priority list (device names and when each was last connected), and your step and scroll preferences.
+VolumeControl works on your Mac. It doesn't record, save or send audio. Its only network access is the update check: once a day (unless you turn it off) it downloads the update list from this project's GitHub releases, which sends GitHub the app's name and version, as any download does. Nothing about you or your sound is sent. Problem and crash reports only open a pre-filled issue in your browser: you see everything in it, and nothing is sent unless you submit it. It stores only its own settings, on your Mac: each device's volume, mute and maximum, per-app volumes and excluded apps, the output priority list (device names and when each was last connected), and your step, scroll and night mode preferences. The update tool stores when it last checked.
 
 ## Roadmap
 

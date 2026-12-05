@@ -1,7 +1,7 @@
 import SwiftUI
 import VolumeControlCore
 
-/// Mute button, slider and level, in a frosted card on the system glass panel, while software volume is running.
+/// Mute button, slider, level and night mode button, in a frosted card on the system glass panel, while software volume is running.
 struct VolumeCard: View {
     let volume: SoftwareVolumeController
 
@@ -32,6 +32,20 @@ struct VolumeCard: View {
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
                 .frame(width: 44, alignment: .trailing)
+            Button {
+                volume.setNightMode(!volume.preferences.nightMode)
+            } label: {
+                Image(systemName: volume.preferences.nightMode ? "moon.fill" : "moon")
+                    .foregroundStyle(volume.preferences.nightMode ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                    .frame(width: 18)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .glassIconButton()
+            .help(volume.preferences.nightMode
+                ? "Night mode is on: quiet speech is louder and loud scenes are softer. Click to turn it off."
+                : "Turn on night mode: quiet speech gets louder and loud scenes get softer.")
+            .accessibilityLabel("Night mode")
+            .accessibilityValue(volume.preferences.nightMode ? "On" : "Off")
         }
         .padding(8)
         .frostedCard(cornerRadius: 16)
