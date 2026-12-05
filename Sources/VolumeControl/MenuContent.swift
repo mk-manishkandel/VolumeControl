@@ -22,8 +22,8 @@ struct MenuContent: View {
     let panelHeightCap: CGFloat
 
     /// The most room the sections area may take: the panel cap less the
-    /// header, volume slider, footer rows, footer and padding (about 290).
-    private var sectionsCap: CGFloat { max(panelHeightCap - 290, 120) }
+    /// header, volume slider, footer links, footer and padding (about 260).
+    private var sectionsCap: CGFloat { max(panelHeightCap - 260, 120) }
 
     /// Width of the custom scrollbar beside the sections.
     private let scrollBarWidth: CGFloat = 4
@@ -198,18 +198,19 @@ struct MenuContent: View {
                     .offset(x: scrollBarInset)
                 }
             }
-            // Report a problem and updates are quiet footer rows, not whole cards.
-            VStack(alignment: .leading, spacing: 8) {
+            // Updates and Report a problem share one quiet footer row, two
+            // columns, not whole cards.
+            HStack(spacing: 12) {
                 if updater.isAvailable {
-                    FooterRow(symbol: "arrow.down.circle", title: "Check for Updates…", trailingSymbol: nil) {
+                    FooterLink(symbol: "arrow.down.circle", title: "Check for Updates…") {
                         updater.checkForUpdates()
                     }
                     .help("See whether a newer VolumeControl is available.")
                 }
-                FooterRow(symbol: "exclamationmark.bubble", title: "Report a Problem…", trailingSymbol: "arrow.up.forward") {
+                FooterLink(symbol: "exclamationmark.bubble", title: "Report a Problem…") {
                     reporter.reportProblem()
                 }
-                .help("You can review everything before it's sent.")
+                .help("Opens a GitHub issue in your browser. You can review everything before it's sent.")
             }
             MenuFooter()
         }
@@ -263,31 +264,26 @@ extension SettingRow where Info == EmptyView {
     }
 }
 
-/// A quiet footer row: an icon, a title and an optional trailing symbol.
+/// A quiet footer link: an icon and a title, taking an equal share of the row.
 /// Used for Check for Updates and Report a Problem, which opens a pre-filled
 /// GitHub issue for the person to review and submit.
-private struct FooterRow: View {
+private struct FooterLink: View {
     let symbol: String
     let title: String
-    let trailingSymbol: String?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 Image(systemName: symbol)
                     .foregroundStyle(.secondary)
-                    .frame(width: 18)
                 Text(title)
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                Spacer()
-                if let trailingSymbol {
-                    Image(systemName: trailingSymbol)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
