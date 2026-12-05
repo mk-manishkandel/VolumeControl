@@ -2,6 +2,22 @@
 
 All notable changes to VolumeControl. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.3.1] - 2026-12-05
+
+### Fixed
+
+- **Mixed apps follow the master volume again.** An app in the per-app mixer ignored the master slider, mute and maximum, so it could play at full volume with the master turned down or muted. Its volume is now its own level times the master, as 1.3.0 promised.
+- **Mixed apps follow an output switch.** After switching between a TV and a monitor, by hand or by auto-switching, mixed apps kept sending sound to the old device and went silent if it was unplugged. Their taps are now rebuilt for the new output.
+- **Per-app volumes apply without opening the menu.** They now take effect at launch and login, when an app opens or relaunches, and within a few seconds of an app starting to play. They are also rebuilt after the Mac wakes.
+- No process is tapped for two apps, which made its sound play twice: each process goes to the app it matches most closely.
+- Each mixed app has its own audio queue, so one app's audio never waits for another's.
+- A damaged settings file can no longer crash the app: an app listed twice in the mixer, or a strange step size, is now handled.
+- Device lists are read correctly when a device disappears while they're being read, and errors that were silently dropped are now logged.
+
+### Changed
+
+- **Auto-switching is off until you turn it on.** 1.3.0 turned it on for everyone; this release turns it off once for anyone who hadn't chosen. Turn on **Auto-switch outputs** in the menu to use it.
+
 ## [1.3.0] - 2026-12-04
 
 ### Added
@@ -139,6 +155,7 @@ First release. Volume control for TVs and displays that macOS can't turn up or d
 - Built for Apple silicon Macs.
 - If a TV changes its sample rate while connected, switch the output away and back, or toggle Software volume, to rebuild the audio path.
 
+[1.3.1]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.3.1
 [1.3.0]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.3.0
 [1.2.12]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.2.12
 [1.2.11]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.2.11
