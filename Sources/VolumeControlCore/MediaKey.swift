@@ -45,3 +45,37 @@ public enum MediaKeyDecoder {
         return MediaKeyEvent(key: key, isDown: state == keyDownState, isRepeat: data1 & 0x1 == 1)
     }
 }
+
+/// Keeps each volume key's press, repeats and release going to the same
+/// place: all to VolumeControl, or all to macOS.
+///
+/// macOS repeats a held volume key itself until it sees the key released.
+/// If a press reaches macOS (for example while macOS has briefly switched
+/// the key catcher off, as it does when displays reconfigure) and the app
+/// then hid the release, macOS kept changing the volume and showing its own
+/// volume pop-up, endlessly, even after VolumeControl quit. So a release is
+/// hidden only when its press was, and a press decides for its repeats.
+public struct MediaKeyPairing: Sendable {
+    /// Keys whose current press VolumeControl handled and hid from macOS.
+    private var hiddenPresses: Set<VolumeKey> = []
+
+    public init() {}
+
+    /// Whether to hide `event` from macOS. `handle` acts on a press or a
+    /// repeat and returns whether VolumeControl took it; it is not called
+    /// for a release, or for the repeats of a press left to macOS.
+    public mutating func shouldHide(_ event: MediaKeyEvent, _ handle: (MediaKeyEvent) -> Bool) -> Bool {
+        guard event.isDown else {
+            return hiddenPresses.remove(event.key) != nil
+        }
+        if event.isRepeat {
+            return hiddenPresses.contains(event.key) ? handle(event) : false
+        }
+        if handle(event) {
+            hiddenPresses.insert(event.key)
+            return true
+        }
+        hiddenPresses.remove(event.key)
+        return false
+    }
+}

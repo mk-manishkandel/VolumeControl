@@ -30,6 +30,8 @@ public final class MediaKeyInterceptor {
     @ObservationIgnored private var tap: CFMachPort?
     @ObservationIgnored private var runLoopSource: CFRunLoopSource?
     @ObservationIgnored private var retryTimer: Timer?
+    /// Keeps each key's press and release going to the same place.
+    @ObservationIgnored private var pairing = MediaKeyPairing()
 
     public init(handler: @escaping Handler) {
         self.handler = handler
@@ -59,6 +61,7 @@ public final class MediaKeyInterceptor {
         }
         tap = nil
         runLoopSource = nil
+        pairing = MediaKeyPairing()
         isActive = false
     }
 
@@ -110,8 +113,12 @@ public final class MediaKeyInterceptor {
     /// Returns true when the event should be hidden from macOS.
     private func handle(type: CGEventType, event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            // macOS turns a slow tap off; turn it straight back on.
-            Self.logger.notice("Key catching was switched off by macOS; turning it back on")
+            // macOS turns the tap off when it is slow, and around some
+            // system events such as displays reconfiguring; turn it straight
+            // back on. A key pressed meanwhile went to macOS, and `pairing`
+            // makes sure its release goes there too.
+            let reason = type == .tapDisabledByTimeout ? "timeout" : "user input"
+            Self.logger.notice("Key catching was switched off by macOS (\(reason, privacy: .public)); turning it back on")
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return false
         }
@@ -121,8 +128,8 @@ public final class MediaKeyInterceptor {
               let keyEvent = MediaKeyDecoder.decode(data1: nsEvent.data1)
         else { return false }
         let fine = nsEvent.modifierFlags.contains([.shift, .option])
-        let handled = handler(keyEvent, fine)
-        Self.logger.notice("Volume key \(String(describing: keyEvent.key), privacy: .public) down=\(keyEvent.isDown) handled=\(handled)")
-        return handled
+        let hidden = pairing.shouldHide(keyEvent) { handler($0, fine) }
+        Self.logger.notice("Volume key \(String(describing: keyEvent.key), privacy: .public) down=\(keyEvent.isDown) repeat=\(keyEvent.isRepeat) hidden=\(hidden)")
+        return hidden
     }
 }

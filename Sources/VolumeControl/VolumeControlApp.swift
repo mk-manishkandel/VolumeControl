@@ -197,7 +197,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Returns true when the key was handled here, so macOS doesn't also act on it.
     private func handleVolumeKey(_ event: MediaKeyEvent, fine: Bool) -> Bool {
         guard volume.handlesVolumeKeys else { return false }
-        // Act on presses only; releases are hidden from macOS too.
+        // Releases don't reach here: MediaKeyPairing hides a release only
+        // when its press was hidden. This guard is a safety net.
         guard event.isDown else { return true }
         // Holding mute would otherwise toggle it on and off repeatedly.
         guard !(event.key == .mute && event.isRepeat) else { return true }

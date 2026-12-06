@@ -4,6 +4,12 @@ All notable changes to VolumeControl. Versions follow [Semantic Versioning](http
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-06
+
+### Fixed
+
+- **macOS's own volume pop-up no longer gets stuck on screen.** When the displays changed (for example when the TV turned on), macOS could briefly take a volume key press while VolumeControl still hid the key's release. macOS then kept "holding" the key, changing its volume and showing its volume pop-up over and over, even after VolumeControl quit. VolumeControl now hides a key's release only when it also hid the press, so macOS always sees both or neither.
+
 ## [1.4.1] - 2026-12-05
 
 ### Fixed
@@ -194,6 +200,7 @@ First release. Volume control for TVs and displays that macOS can't turn up or d
 - Built for Apple silicon Macs.
 - If a TV changes its sample rate while connected, switch the output away and back, or toggle Software volume, to rebuild the audio path.
 
+[1.4.2]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.4.2
 [1.4.1]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.4.1
 [1.4.0]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.4.0
 [1.3.2]: https://github.com/mk-manishkandel/VolumeControl/releases/tag/v1.3.2
